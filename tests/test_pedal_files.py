@@ -18,7 +18,8 @@ class PedalFilesTests(unittest.TestCase):
     def test_who_and_bounds(self):
         self.assertEqual(self.pedal.who(),((0,2,1),'frost'));self.assertEqual(self.pedal.storage(),L.STORAGE)
         self.assertIsNone(self.ask([0x7e,0x99]))                                  # not ours: platform handles it
-        self.assertEqual(self.ask([0x7e,0x05,*struct.pack('<I',0x13e000),4])[2],0) # before run A
+        self.assertEqual(self.ask([0x7e,0x05,*struct.pack('<I',0x13e000),4])[2],1) # wallpaper region (0x138000..0x13F000)
+        self.assertEqual(self.ask([0x7e,0x05,*struct.pack('<I',0x05fff0),4])[2],0) # before captures region
         self.assertEqual(self.ask([0x7e,0x05,*struct.pack('<I',0x15fffc),8])[2],0) # crosses the end
         self.assertEqual(self.ask([0x7e,0x07,*struct.pack('<I',0x160000)])[2],0)   # the settings store: refused
         self.assertEqual(self.ask([0x7e,0x07,*struct.pack('<I',0x13f800)])[2],0)   # not sector aligned
