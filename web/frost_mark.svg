@@ -1,6 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <defs><linearGradient id="ice" x1="12" y1="8" x2="50" y2="56" gradientUnits="userSpaceOnUse"><stop stop-color="#b2f5ff"/><stop offset="1" stop-color="#4ad7f5"/></linearGradient></defs>
-  <path d="M32 4 55 17v30L32 60 9 47V17L32 4Z" stroke="url(#ice)" stroke-width="2"/>
-  <path d="M22 18h23l-4 7H29v6h11l-4 7h-7v11l-7-4V18Z" fill="url(#ice)"/>
-  <path d="m38 6 11 7M9 37v10l9 5" stroke="#b2f5ff" stroke-width="2" stroke-linecap="round"/>
+  <defs><linearGradient id="ichi" x1="10" y1="6" x2="54" y2="58" gradientUnits="userSpaceOnUse"><stop stop-color="#38e8ff"/><stop offset=".55" stop-color="#289cff"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs>
+  <path d="M32 4 55 17v30L32 60 9 47V17L32 4Z" fill="#08111f" stroke="url(#ichi)" stroke-width="2.5"/>
+  <rect x="20" y="15" width="24" height="6" rx="3" fill="url(#ichi)"/>
+  <rect x="28" y="20" width="8" height="24" rx="2" fill="url(#ichi)"/>
+  <rect x="20" y="43" width="24" height="6" rx="3" fill="url(#ichi)"/>
+  <circle cx="46" cy="14" r="3" fill="#38e8ff"/>
 </svg>

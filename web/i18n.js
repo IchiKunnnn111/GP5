@@ -180,7 +180,7 @@ function initial() {
     const base = LANGS.find(c => c.split('-')[0] === String(want).split('-')[0].toLowerCase());
     if (exact || base) return exact || base;
   }
-  return 'vi';
+  return 'en';
 }
 
 /** Start once, after the page is in place. Fills every select[data-lang-select] with the languages, each

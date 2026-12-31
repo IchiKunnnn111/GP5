@@ -1,8 +1,8 @@
 {
   "id": "/frost-gp5/",
-  "name": "Frost GP-5 Studio",
-  "short_name": "Frost Studio",
-  "description": "Frost firmware companion and live effects editor for the Valeton GP-5.",
+  "name": "Ichi Studio",
+  "short_name": "Ichi Studio",
+  "description": "Ichi Studio companion and live effects editor for the Valeton GP-5.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

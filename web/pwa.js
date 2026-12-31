@@ -77,7 +77,7 @@ export async function initPwa({ version, blocked, confirm, updated = () => {} })
   install.onclick = async () => {
     if (!prompt) return;
     const event = prompt; prompt = null; install.hidden = true;
-    try { await event.prompt(); } catch { say('Use the browser menu to install Frost Studio.'); }
+    try { await event.prompt(); } catch { say('Use the browser menu to install Ichi Studio.'); }
   };
   sw.addEventListener('controllerchange', () => { if (sw.controller === applyingWorker) reloadApproved(); });
   sw.addEventListener('message', event => {
@@ -235,5 +235,5 @@ export async function initPwa({ version, blocked, confirm, updated = () => {} })
     // Defer until initialization completes so the user can immediately use
     // the About buttons while the automatic check is running.
     setTimeout(() => { if (!document.hidden) checkNow(); }, 0);
-  } catch { say('Offline installation is unavailable. Frost Studio still works online.'); }
+  } catch { say('Offline installation is unavailable. Ichi Studio still works online.'); }
 }

@@ -88,9 +88,9 @@ function showStatus() {
   if (state.mode === 'frost' && state.reconnecting) return status('busy', 'Bluetooth dropped · reconnecting…');
   if (state.op) return status('busy', state.op === 'firmware' ? 'Installing firmware…' : state.op + '…');
   if (state.mode === 'connecting') return status('busy', 'Connecting…');
-  if (state.mode === 'frost') return status('ok', 'Connected · Frost');
+  if (state.mode === 'frost') return status('ok', 'Connected · Ichi GP-5');
   if (state.mode === 'demo') return status('demo', 'Demo · simulated pedal');
-  if (state.detectedFrost) return status('ok', 'Frost detected · ready to connect', true);
+  if (state.detectedFrost) return status('ok', 'Ichi GP-5 detected · ready to connect', true);
   status($('status').dataset.kind === 'error' ? 'error' : 'off', $('status').dataset.kind === 'error' ? $('status-text').textContent : 'Not connected');
 }
 // Unsaved edits kept so they can be put back (see "unsaved edits" below); declared here because renderDirty reads them.
@@ -186,7 +186,7 @@ function ask(title, text, ok = 'OK', { danger = false, input = null, selects = n
 }
 
 // ---------- navigation ----------
-const TITLES = { live: 'EDITOR', models: 'NAMS & IRS', presets: 'PRESETS', setlists: 'SETLISTS', controller: 'CONTROLLER', 'global-eq': 'GLOBAL EQ', looper: 'LOOPER', metronome: 'DRUMS', firmware: 'FIRMWARE', about: 'ABOUT & CREDITS' };
+const TITLES = { live: 'EDITOR', ichi: 'ICHI MOD', models: 'NAMS & IRS', presets: 'PRESETS', setlists: 'SETLISTS', controller: 'CONTROLLER', 'global-eq': 'GLOBAL EQ', looper: 'LOOPER', metronome: 'DRUMS', firmware: 'FIRMWARE', about: 'ABOUT & CREDITS' };
 let tunerPedal = null;   // the tuner pedal of the Editor's board (made below, before the board)
 let libraryKind = 'amps';
 const MODELS_HINT = $('models-hint').textContent, nativeStore = () => !!state.store?.native;
@@ -206,8 +206,9 @@ function show(view, focus = false) {
   for (const s of document.querySelectorAll('.view')) s.hidden = s.id !== 'view-' + view;
   for (const a of document.querySelectorAll('[data-view]')) { const on = a.dataset.view === view; a.classList.toggle('active', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   showLibrary();
-  $('breadcrumb').textContent = 'STUDIO / ' + TITLES[view];
+  $('breadcrumb').textContent = 'ICHI STUDIO / ' + TITLES[view];
   globalEq.show(view === 'global-eq');
+  if (view === 'ichi') controller?.glowStatus?.(true);
   if (focus) $('content').focus({ preventScroll: true });
 }
 /** The library's panes: Amp models and Cabinet IRs, on the 48 kHz firmware its NAM captures in place of the first. */
@@ -318,6 +319,7 @@ import('./di_player.js?v=1.21.24').then(m => m.mountDiPlayer($('di-player'), { t
 // exactly 60000/BPM ms; see web/tempo.js.
 attachPedalTapSender(tempo, () => state.mode === 'frost' ? state.pedal?.out : null);
 controller = new ControllerView($('controller'), {
+  ichiMount: $('ichi-mount'),
   loop: { mode: () => looper.mode, running: () => looper.running, toggle: () => looper.toggleMode(), press: sw => looper.press(sw), release: sw => looper.release(sw), foot: (sw, down) => looper.foot(sw, down) },
   presets: () => state.presets,
   chain: () => live.chainState,
@@ -390,6 +392,10 @@ controller = new ControllerView($('controller'), {
       if (!r || r.length < 12 || r[2] !== 1) return null;
       const sec = (r[3] | (r[4] << 8) | (r[5] << 16) | (r[6] << 24)) >>> 0;
       return { timerSec: sec, bestFlappy: r[7] | (r[8] << 8), bestPitch: r[9] | (r[10] << 8), secret: r[11] };
+    },
+    action: async (code) => {
+      const r = await state.pedal.ask([0x7e, 0x25, 0x0b, code & 3]);
+      if (!r || r[2] !== 1) throw new Error('Update firmware to run pedal actions');
     },
   },
 });
@@ -2235,7 +2241,7 @@ function updateButtons() {
     b.hidden = state.mode === 'frost' || (!BlePedal.supported() && !(matchMedia('(max-width: 760px), (max-width: 1000px) and (max-height: 500px)').matches));   // a phone always offers it: where it cannot work, the tap says why
     b.disabled = $('connect').disabled;
   }
-  $('onboarding-title').textContent = returning ? 'Frost detected on your GP-5' : 'Start by installing Frost';
+  $('onboarding-title').textContent = returning ? 'Ichi GP-5 detected' : 'Start by installing firmware';
   $('onboarding-install').hidden = $('onboarding-install-note').hidden = returning;
   $('onboarding-intro').hidden = returning;
   $('onboarding-existing').classList.toggle('onboarding-existing', !returning);
@@ -2335,6 +2341,6 @@ initPwa({
     state.mode === 'frost' || state.dirty || state.worker || queueBusy() ||
     queue.some(q => q.status === 'waiting' || (q.status === 'done' && !q.saved)) ||
     nativeLibrary.waiting || setlists.dirty || looper.ctx || metronome.scheduler.running,
-  confirm: () => ask('Update Frost Studio?', 'Save any edits or audio sessions first. The editor will reload; the pedal firmware and saved presets will not be changed.', 'Update and reload'),
-  updated: () => toast('Frost Studio updated successfully.'),
+  confirm: () => ask('Update Ichi Studio?', 'Save any edits or audio sessions first. The editor will reload; the pedal firmware and saved presets will not be changed.', 'Update and reload'),
+  updated: () => toast('Ichi Studio updated successfully.'),
 });

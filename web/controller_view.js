@@ -74,7 +74,7 @@ export const controllerHasWork = controller => !!(controller?.busy || controller
 export class ControllerView {
   /** hooks: presets() -> {index: {name}}, chain() -> the live chain {order, types} or null, gp5Out() -> MIDIOutput|null, toast(text, kind). */
   constructor(root, hooks) {
-    this.root = root; this.hooks = hooks;
+    this.root = root; this.hooks = hooks; this.ichiMount = hooks.ichiMount || null;
     this.link = null; this.access = null; this.input = null; this.demo = false; this.busy = false; this.catalog = null;
     this.layout010 = false; this.records = null; this.saved = []; this.setups = []; this.custom = [false, false, false, false]; this.sel = 0;
     this.group = 0; this.groupSetups = null;                    // the controller's 8 groups; the page shows this.group
@@ -87,7 +87,7 @@ export class ControllerView {
     this.build(); this.render(); this.glowStatus();
     loadCatalog().then(c => { this.catalog = c; this.render(); }).catch(() => {});
   }
-  q(role) { return this.root.querySelector(`[data-role="${role}"]`); }
+  q(role) { return this.root.querySelector(`[data-role="${role}"]`) || this.ichiMount?.querySelector(`[data-role="${role}"]`) || null; }
   build() {
     this.root.innerHTML = DEFS + `
       <div class="ctlbar">
@@ -144,6 +144,13 @@ export class ControllerView {
               <span class="ctlglownote" data-role="wpnote" aria-live="polite"></span>
             </div>
           </div>
+          <div class="ichi-wp-gen">
+            <div class="ctlwp-line">
+              <input type="text" maxlength="20" value="THAI THANH" placeholder="Wallpaper text" data-role="wpgenmsg" class="ctlext-msg">
+              <button class="btn ghost small" type="button" data-role="wpgenbtn">Generate wallpaper</button>
+            </div>
+            <div class="ichi-themes" data-role="themes" role="group" aria-label="1-click themes"></div>
+          </div>
         </div>
         <div class="ctlwp ctlext" data-role="extras">
           <span class="ctlglowtitle">GP-5 Extras</span>
@@ -162,11 +169,22 @@ export class ControllerView {
             <label class="ctlcheck"><input type="checkbox" data-role="exmood" checked> Daily quote</label>
             <label class="ctlcheck"><input type="checkbox" data-role="exlock"> Stage lock</label>
           </div>
-          <div class="ctlwp-line">
-            <input type="text" maxlength="24" placeholder="Boot message (max 24 chars)" data-role="exmsg" class="ctlext-msg">
-            <button class="btn ghost small" type="button" data-role="exmsgsave" disabled>Save message</button>
+          <div class="ichi-boot-row">
+            <canvas class="ctlwp-canvas ichi-boot-prev" data-role="bootprev" width="160" height="80" title="Live GP-5 boot screen preview"></canvas>
+            <div class="ctlwp-controls">
+              <div class="ctlwp-line">
+                <input type="text" maxlength="24" value="XIN CHAO THAI THANH" placeholder="Boot message (max 24 chars)" data-role="exmsg" class="ctlext-msg">
+                <button class="btn ghost small" type="button" data-role="exmsgsave" disabled>Save message</button>
+              </div>
+              <div class="ctlwp-line">
+                <button class="btn ghost small" type="button" data-role="exreset" disabled>Reset timer</button>
+                <button class="btn ghost small" type="button" data-role="exrefresh" disabled>Refresh</button>
+                <button class="btn ghost small" type="button" data-role="exexport">Export JSON</button>
+                <label class="btn ghost small ctlwp-pick">Import JSON<input type="file" accept="application/json,.json" data-role="eximport" hidden></label>
+              </div>
+              <span class="ctlglownote" data-role="exnote" aria-live="polite"></span>
+            </div>
           </div>
-          <span class="ctlglownote" data-role="exnote" aria-live="polite"></span>
         </div>
         <p class="ctlhelp"><span>To set it up: plug the Chocolate Plus into this computer by USB with its switch on U, choose Find controller, set each footswitch and choose Write to controller.</span> <span>On stage: the setup stays in the controller. Plug its USB HOST port into the GP-5 and put its switch on H.</span> <span>Close the maker's editor (CubeSuite) while this page talks to the controller.</span></p>
       </div>
@@ -218,6 +236,33 @@ export class ControllerView {
     this.q('exspd').oninput = e => { this.q('exspdval').textContent = e.target.value; };
     this.q('exspd').onchange = () => this.saveExtras();
     this.q('exmsgsave').onclick = () => this.saveBootMsg();
+    this.q('exmsg').oninput = () => this.drawBootPreview();
+    this.q('exreset').onclick = () => this.runAction(0, 'Timer reset!');
+    this.q('exrefresh').onclick = () => this.glowStatus(true);
+    this.q('exexport').onclick = () => this.exportIchiJson();
+    this.q('eximport').onchange = e => this.importIchiJson(e.target.files?.[0]);
+    this.q('wpgenbtn').onclick = () => this.generateWallpaper(this.activeTheme || 0, false);
+    this.q('extint').onchange = () => { this.redrawWallpaper(); this.saveExtras(); };
+    const themes = this.ichiThemes();
+    const tbox = this.q('themes');
+    themes.forEach((t, idx) => {
+      const b = el('button', 'btn ghost small ichi-theme', t.name);
+      b.type = 'button';
+      b.style.background = `linear-gradient(135deg, ${t.c1}, ${t.c2})`;
+      b.style.color = '#fff';
+      b.style.borderColor = t.ledOn;
+      b.onclick = () => this.generateWallpaper(idx, true);
+      tbox.append(b);
+    });
+    this.activeTheme = 0;
+    this.generateWallpaper(0, false);
+    this.drawBootPreview();
+    if (this.ichiMount) {
+      for (const role of ['glow', 'wallpaper', 'extras']) {
+        const node = this.root.querySelector(`[data-role="${role}"]`);
+        if (node) this.ichiMount.append(node);
+      }
+    }
     this.q('tour').onclick = () => this.startTour();
     this.q('find').onclick = () => this.find();
     this.q('demo').onclick = () => this.startDemo();
@@ -487,14 +532,14 @@ export class ControllerView {
   }
 
   // ---- the GP-5 footswitch light + custom RGB + wallpaper ----
-  async glowStatus() {
+  async glowStatus(force = false) {
     if (!this.hooks.gp5Out?.()) { this.led = null; this.customUi = null; this.extras = null; this.stats = null; this.glowNote = ''; this.renderGlow(); return; }
     if (this.ledReading) { this.renderGlow(); return; }
-    if (!this.led && this.hooks.ledColours) {
+    if ((!this.led || force) && this.hooks.ledColours) {
       this.ledReading = true; this.renderGlow();
       try { this.led = await this.hooks.ledColours(); } catch { this.led = null; } finally { this.ledReading = false; }
     }
-    if (!this.customUi && this.hooks.customUi) {
+    if ((!this.customUi || force) && this.hooks.customUi) {
       try { this.customUi = await this.hooks.customUi.get(); } catch { this.customUi = null; }
       if (this.customUi) {
         this.q('onrgb').value = ledToHex(...this.customUi.onRgb);
@@ -507,7 +552,7 @@ export class ControllerView {
         this.q('wpbval').textContent = (this.customUi.wpBright || 50) + '%';
       }
     }
-    if (!this.extras && this.hooks.customUi?.getExtras) {
+    if ((!this.extras || force) && this.hooks.customUi?.getExtras) {
       try { this.extras = await this.hooks.customUi.getExtras(); } catch { this.extras = null; }
       try { this.stats = await this.hooks.customUi.getStats?.(); } catch { this.stats = null; }
       if (this.extras) {
@@ -549,6 +594,14 @@ export class ControllerView {
     try { await this.hooks.customUi.setBootMsg(this.q('exmsg').value); this.q('exnote').textContent = 'Boot message saved!'; }
     catch (e) { this.q('exnote').textContent = e?.message || 'Failed to save boot message.'; }
   }
+  async runAction(code, okText) {
+    if (!this.hooks.customUi?.action || !this.gp5()) return;
+    try {
+      await this.hooks.customUi.action(code);
+      this.q('exnote').textContent = okText;
+      if (code === 0 && this.hooks.customUi.getStats) { this.stats = await this.hooks.customUi.getStats(); this.renderGlow(); }
+    } catch (e) { this.q('exnote').textContent = e?.message || 'Failed to run action.'; }
+  }
   setGlow(key, v) {
     const out = this.gp5(); if (!out) return;
     try { out.send([0xbf, key === 'on' ? 40 : 41, v]); } catch { return; }
@@ -565,6 +618,7 @@ export class ControllerView {
     if (key === 'on') cur.onRgb = rgb; else cur.offRgb = rgb;
     this.customUi = cur;
     this.glowNote = `Custom ${key.toUpperCase()} RGB: ${rgb.join(', ')} (${hex.toUpperCase()})`;
+    this.redrawWallpaper();
     this.renderGlow();
     try { await this.hooks.customUi.setRgb(cur.flags, cur.onRgb, cur.offRgb); } catch (e) { this.glowNote = e?.message || 'Failed to set RGB'; this.renderGlow(); }
   }
@@ -598,10 +652,174 @@ export class ControllerView {
     img.src = url;
   }
   redrawWallpaper() {
-    if (!this.wpImage) return;
     const canvas = this.q('wpcanvas'), bright = Number(this.q('wpbright').value) || 50;
-    this.wpPixels = renderWallpaperPreview(this.wpImage, canvas, this.q('wpfit').value);
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (this.wpImage) {
+      this.wpPixels = renderWallpaperPreview(this.wpImage, canvas, this.q('wpfit').value);
+    } else if (this.wpBaseData) {
+      ctx.putImageData(this.wpBaseData, 0, 0);
+    }
     canvas.style.filter = `brightness(${Math.max(10, bright)}%)`;
+    const tintOn = !!this.q('extint')?.checked;
+    canvas.style.outline = tintOn ? `2px solid ${this.q('onrgb').value}` : 'none';
+    if (tintOn && this.wpPixels) {
+      ctx.save();
+      ctx.globalAlpha = 0.2;
+      ctx.fillStyle = this.q('onrgb').value;
+      ctx.fillRect(0, 0, 160, 80);
+      ctx.restore();
+    }
+  }
+  ichiThemes() {
+    return [
+      { name: 'Cyberpunk', c1: '#0b1026', c2: '#7a04eb', accent: '#00f0ff', ledOn: '#00f0ff', ledOff: '#120028', fx: 2, spd: 6, tint: 1 },
+      { name: 'Sunset',    c1: '#230b2d', c2: '#d9480f', accent: '#ffd43b', ledOn: '#ff7800', ledOff: '#200500', fx: 1, spd: 4, tint: 1 },
+      { name: 'Matrix',    c1: '#031208', c2: '#0f4c24', accent: '#39ff14', ledOn: '#00ff33', ledOff: '#001404', fx: 1, spd: 5, tint: 1 },
+      { name: 'Ocean',     c1: '#041226', c2: '#0c5c8a', accent: '#4ad7f5', ledOn: '#1e90ff', ledOff: '#000c1e', fx: 1, spd: 3, tint: 1 },
+      { name: 'Sakura',    c1: '#260d1f', c2: '#b83280', accent: '#fbb6ce', ledOn: '#ff5cb8', ledOff: '#180510', fx: 1, spd: 4, tint: 1 },
+      { name: 'Stage Dark',c1: '#05070c', c2: '#141923', accent: '#289cff', ledOn: '#289cff', ledOff: '#000000', fx: 0, spd: 5, tint: 0 },
+    ];
+  }
+  generateWallpaper(themeIdx, applyToPedal) {
+    const t = this.ichiThemes()[themeIdx] || this.ichiThemes()[0];
+    this.activeTheme = themeIdx;
+    this.wpImage = null;
+    this.wpLabel = t.name.toLowerCase().replace(/\s+/g, '-');
+    const canvas = this.q('wpcanvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 160, 80);
+    grad.addColorStop(0, t.c1);
+    grad.addColorStop(1, t.c2);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 160, 80);
+    ctx.fillStyle = t.accent;
+    ctx.fillRect(8, 7, 144, 2);
+    ctx.fillRect(8, 71, 144, 2);
+    const label = String(this.q('wpgenmsg')?.value || 'THAI THANH').toUpperCase().replace(/[^A-Z0-9 !?.,:/+\-]/g, ' ').trim().slice(0, 20);
+    if (label) {
+      ctx.font = 'bold 16px "Space Grotesk", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#00000080';
+      ctx.fillText(label, 81, 41, 144);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(label, 80, 40, 144);
+    }
+    const base = ctx.getImageData(0, 0, 160, 80);
+    this.wpBaseData = base;
+    const data = base.data;
+    const px = new Uint16Array(160 * 80);
+    for (let i = 0; i < 160 * 80; i++) {
+      const r = data[i * 4] >> 3, g = data[i * 4 + 1] >> 2, b = data[i * 4 + 2] >> 3;
+      px[i] = (r << 11) | (g << 5) | b;
+    }
+    this.wpPixels = px;
+    this.q('wpnote').textContent = `Theme ready: ${t.name} (160×80)`;
+    if (applyToPedal) {
+      this.q('onrgb').value = t.ledOn;
+      this.q('offrgb').value = t.ledOff;
+      this.q('exfx').value = String(t.fx);
+      this.q('exspd').value = String(t.spd);
+      this.q('exspdval').textContent = String(t.spd);
+      this.q('extint').checked = !!t.tint;
+      if (this.gp5() && this.hooks.customUi) {
+        this.setCustomRgb('on', t.ledOn);
+        this.setCustomRgb('off', t.ledOff);
+        this.saveExtras();
+      }
+      this.q('wpnote').textContent = `Applied theme: ${t.name} (click Upload to GP-5 to save wallpaper)`;
+    }
+    this.renderGlow();
+  }
+  drawBootPreview() {
+    const canvas = this.q('bootprev');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const raw = String(this.q('exmsg')?.value || 'XIN CHAO THAI THANH').toUpperCase().replace(/[^A-Z0-9 !?.,:/+\-]/g, ' ').trim();
+    const msg = raw || 'XIN CHAO THAI THANH';
+    let l1 = msg, l2 = '', cut = -1, best = 99;
+    for (let i = 0; i < msg.length; i++) if (msg[i] === ' ') { const d = Math.abs(i - (msg.length - i - 1)); if (d < best) { best = d; cut = i; } }
+    if (cut > 0) { l1 = msg.slice(0, cut); l2 = msg.slice(cut + 1); }
+    ctx.fillStyle = '#060c18';
+    ctx.fillRect(0, 0, 160, 80);
+    ctx.fillStyle = '#289cff';
+    ctx.fillRect(10, 7, 140, 2);
+    ctx.fillRect(10, 71, 140, 2);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const big = l1.length <= 12 && l2.length <= 12;
+    ctx.font = `bold ${big ? 16 : 10}px monospace`;
+    if (l2) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(l1, 80, big ? 28 : 30, 148);
+      ctx.fillStyle = '#289cff';
+      ctx.fillText(l2, 80, big ? 51 : 48, 148);
+    } else {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(l1, 80, 40, 148);
+    }
+  }
+  exportIchiJson() {
+    const data = {
+      format: 'ichi-mod-v1',
+      onRgb: this.q('onrgb').value,
+      offRgb: this.q('offrgb').value,
+      presetMode: !!this.q('pmode').checked,
+      wpOn: !!this.q('wpon').checked,
+      wpBright: Number(this.q('wpbright').value) || 50,
+      ledFx: Number(this.q('exfx').value) || 0,
+      ledFxSpeed: Number(this.q('exspd').value) || 5,
+      tunerLed: Number(this.q('extuner').value) || 0,
+      wpTint: !!this.q('extint').checked,
+      autoDim: Number(this.q('exdim').value) || 0,
+      screensaver: Number(this.q('exsaver').value) || 0,
+      stealth: !!this.q('exstealth').checked,
+      dailyMood: !!this.q('exmood').checked,
+      stageLock: !!this.q('exlock').checked,
+      bootMsg: this.q('exmsg').value || '',
+    };
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    a.download = 'ichi-mod-backup.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    this.q('exnote').textContent = 'Backup exported!';
+  }
+  async importIchiJson(file) {
+    if (!file) return;
+    try {
+      const d = JSON.parse(await file.text());
+      if (d.format !== 'ichi-mod-v1') throw new Error('Invalid Ichi backup file');
+      if (d.onRgb) this.q('onrgb').value = d.onRgb;
+      if (d.offRgb) this.q('offrgb').value = d.offRgb;
+      this.q('pmode').checked = !!d.presetMode;
+      this.q('wpon').checked = !!d.wpOn;
+      if (d.wpBright) { this.q('wpbright').value = String(d.wpBright); this.q('wpbval').textContent = d.wpBright + '%'; }
+      this.q('exfx').value = String(d.ledFx || 0);
+      this.q('exspd').value = String(d.ledFxSpeed || 5);
+      this.q('exspdval').textContent = String(d.ledFxSpeed || 5);
+      this.q('extuner').value = String(d.tunerLed || 0);
+      this.q('extint').checked = !!d.wpTint;
+      this.q('exdim').value = String(d.autoDim || 0);
+      this.q('exsaver').value = String(d.screensaver || 0);
+      this.q('exstealth').checked = !!d.stealth;
+      this.q('exmood').checked = !!d.dailyMood;
+      this.q('exlock').checked = !!d.stageLock;
+      this.q('exmsg').value = String(d.bootMsg || '');
+      this.drawBootPreview();
+      this.redrawWallpaper();
+      if (this.gp5() && this.hooks.customUi) {
+        await this.setCustomRgb('on', this.q('onrgb').value);
+        await this.setCustomRgb('off', this.q('offrgb').value);
+        await this.setPresetLedMode(this.q('pmode').checked);
+        await this.pushWallpaperPrefs();
+        await this.saveExtras();
+        await this.saveBootMsg();
+      }
+      this.q('exnote').textContent = 'Backup imported!';
+    } catch (e) { this.q('exnote').textContent = e?.message || 'Could not import JSON.'; }
   }
   async pushWallpaperPrefs() {
     if (!this.hooks.customUi || !this.gp5()) return;
@@ -655,13 +873,13 @@ export class ControllerView {
     this.q('wpdownload').disabled = !this.wpPixels;
     this.q('wpclear').disabled = !hasCustom || this.wpBusy;
     const hasEx = hasCustom && !!this.extras;
-    for (const role of ['exfx', 'exspd', 'extuner', 'exdim', 'exsaver', 'extint', 'exstealth', 'exmood', 'exlock', 'exmsg', 'exmsgsave']) this.q(role).disabled = !hasEx;
+    for (const role of ['exfx', 'exspd', 'extuner', 'exdim', 'exsaver', 'extint', 'exstealth', 'exmood', 'exlock', 'exmsg', 'exmsgsave', 'exreset', 'exrefresh']) this.q(role).disabled = !hasEx;
     if (!hasCustom) this.q('exnote').textContent = 'Connect the GP-5 to configure extras.';
     else if (!this.extras) this.q('exnote').textContent = 'Update firmware to use extras.';
     else if (this.stats) {
       const m = Math.floor(this.stats.timerSec / 60), s = this.stats.timerSec % 60;
       const t = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-      this.q('exnote').textContent = `Timer ${t} · Flappy best: ${this.stats.bestFlappy} · Pitch best: ${this.stats.bestPitch}` + (this.stats.secret ? ' · Secret unlocked' : '');
+      this.q('exnote').textContent = `Timer ${t}` + (this.stats.secret ? ' · Secret unlocked' : '');
     }
     this.q('glownote').textContent = !out ? 'Connect the GP-5 (Connect GP-5) to change its footswitch light.'
       : this.ledReading ? 'Reading the GP-5…' : this.glowNote || 'Pick a preset swatch, any RGB color, or per-preset LED override.';

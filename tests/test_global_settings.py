@@ -218,7 +218,7 @@ class GlobalSettingsTests(unittest.TestCase):
         c=self.lib;c.ge_firmware_name.restype=ct.c_char_p
         self.open_settings();settings_nav.top(c);settings_nav.turn_to(c,settings_nav.TOP_SYSTEM);c.ge_press()
         self.assertEqual((c.ge_settings_pos(),c.ge_settings_row()),(0,settings_nav.FIRMWARE))
-        self.assertEqual(c.ge_firmware_name(),b'FROST');c.ge_press();self.assertEqual(c.ge_view(),SETTINGS)
+        self.assertEqual(c.ge_firmware_name(),b'ICHI');c.ge_press();self.assertEqual(c.ge_view(),SETTINGS)
         c.ge_turn(1);self.assertEqual(c.ge_settings_row(),VERSION);c.ge_press();self.assertEqual(c.ge_view(),SETTINGS)
         self.assertEqual(c.ge_paint(),0)
     def test_release_version_is_complete_and_fits_settings_row(self):

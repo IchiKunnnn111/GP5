@@ -15,7 +15,6 @@
 enum { LED_FX_STATIC, LED_FX_BREATHE, LED_FX_RAINBOW, LED_FX_STROBE, LED_FX_PARTY, LED_FX_COUNT };
 enum { TUNER_LED_OFF, TUNER_LED_TUNING, TUNER_LED_SYNTH, TUNER_LED_COUNT };
 enum { SAVER_DIM, SAVER_WALLPAPER, SAVER_CLOCK, SAVER_COUNT };
-enum { GAME_NONE, GAME_FLAPPY, GAME_PITCH };
 
 typedef struct {
     uint8_t led_fx;         /* LED_FX_* */
@@ -43,37 +42,23 @@ static unsigned extras_mood_idx;
 static unsigned extras_secret_taps;
 static uint32_t extras_secret_ms;
 
-/* Mini-game state (RAM only) */
-static unsigned game_mode;
-static unsigned game_over;
-static unsigned game_score;
-static unsigned game_best_flappy;
-static unsigned game_best_pitch;
-static int game_bird_y;     /* fixed point * 16 */
-static int game_bird_vy;    /* fixed point * 16 */
-static int game_pipe_x;
-static int game_pipe_gap_y;
-static uint32_t game_tick_ms;
-static unsigned game_target_note; /* 0..11 chromatic */
-static uint32_t game_hit_ms;
-
 static const uint16_t extras_dim_secs[5] = {0u, 30u, 60u, 120u, 300u};
 static const char *const extras_moods[10] = {
-    "CHOI HET MINH HOM NAY!",
-    "TAP CHAM MA CHAC NHE!",
-    "AM THANH TU TAY MINH!",
-    "NGAY MOI NHIEU CAM HUNG!",
-    "CHINH NHIP ROI TANG TOC!",
-    "DUNG QUEN LEN DAY DAN!",
-    "MOI NOTE DEU CO CAM XUC!",
+    "PLAY LOUD TODAY!",
+    "SLOW IS SMOOTH!",
+    "TONE IS IN YOUR HANDS!",
+    "HAVE A GREAT SESSION!",
+    "LOCK IN THE GROOVE!",
+    "CHECK YOUR TUNING!",
+    "EVERY NOTE COUNTS!",
     "ROCK ON WITH GP-5!",
-    "LUYEN 15 PHUT MOI NGAY!",
-    "BAN CHOI RAT HAY DAY!"
+    "PRACTICE 15 MIN A DAY!",
+    "SOUNDING AWESOME!"
 };
-static const char *const extras_fx_names[LED_FX_COUNT] = {"TINH", "THO", "CAU VONG", "NHAY", "PARTY"};
-static const char *const extras_tuner_led_names[TUNER_LED_COUNT] = {"OFF", "CHUAN", "NOT NHAC"};
+static const char *const extras_fx_names[LED_FX_COUNT] = {"STATIC", "BREATHE", "RAINBOW", "STROBE", "PARTY"};
+static const char *const extras_tuner_led_names[TUNER_LED_COUNT] = {"OFF", "TUNING", "NOTE"};
 static const char *const extras_dim_names[5] = {"OFF", "30S", "1M", "2M", "5M"};
-static const char *const extras_saver_names[SAVER_COUNT] = {"TOI", "HINH NEN", "DONG HO"};
+static const char *const extras_saver_names[SAVER_COUNT] = {"DIM", "WALLPAPER", "CLOCK"};
 
 /* 12 vivid chromatic RGB triples (0..32) for Synth-Aura & Rainbow */
 static const uint8_t extras_chroma_rgb[12][3] = {
@@ -106,7 +91,7 @@ static void extras_defaults(FrostExtras *e)
     e->secret = 0u;
     for (i = 0; i <= FROST_EXT_MSG; ++i) e->boot_msg[i] = 0;
     {
-        static const char def_msg[] = "XIN CHAO ICHI";
+        static const char def_msg[] = "XIN CHAO THAI THANH";
         for (i = 0; def_msg[i] && i < FROST_EXT_MSG; ++i) e->boot_msg[i] = def_msg[i];
     }
 }
@@ -137,15 +122,9 @@ static void extras_load(void)
     extras_due = 0;
     extras_boot_ms = extras_timer_start_ms = now;
     extras_dimmed = 0;
-#ifdef FROST_BOOT_SPLASH
-    extras_boot_shown = 0;
-#else
     extras_boot_shown = 1;
-#endif
     extras_stealth_pulse_ms = 0;
     extras_secret_taps = 0;
-    game_mode = GAME_NONE;
-    game_over = 0;
     extras_mood_idx = (now / 7u + 3u) % 10u;
     d = store_group(FROST_EXT_FIRM, "ext-0", FROST_EXT_BYTES);
     if (!d) return;
@@ -272,8 +251,6 @@ static unsigned extras_led_apply(unsigned base_led, uint32_t now, unsigned beat_
             return (unsigned)GP5_LED(0, 2, 4);
         return (unsigned)GP5_LED(0, 0, 0);
     }
-    if (game_mode == GAME_PITCH && game_hit_ms && (uint32_t)(now - game_hit_ms) < 500u)
-        return (unsigned)GP5_LED(0, 32, 0);
     if (extras.led_fx == LED_FX_STATIC) return base_led;
     if (extras.led_fx == LED_FX_BREATHE) {
         unsigned phase = ((now * spd) >> 5) & 63u;
@@ -345,73 +322,5 @@ static void extras_format_timer(uint32_t now, char out[16])
 }
 
 static void extras_preset_pulse(uint32_t now) { extras_stealth_pulse_ms = now | 1u; }
-
-/* Mini-game logic */
-static void extras_game_start(unsigned mode, uint32_t now)
-{
-    game_mode = mode;
-    game_over = 0;
-    game_score = 0;
-    game_tick_ms = now;
-    game_hit_ms = 0;
-    if (mode == GAME_FLAPPY) {
-        game_bird_y = 40 * 16;
-        game_bird_vy = 0;
-        game_pipe_x = 155;
-        game_pipe_gap_y = 24 + (int)(now % 30u);
-    } else if (mode == GAME_PITCH) {
-        static const unsigned majors[7] = {0, 2, 4, 5, 7, 9, 11};
-        game_target_note = majors[(now / 13u) % 7u];
-    }
-}
-
-static void extras_game_flap(uint32_t now)
-{
-    if (game_mode != GAME_FLAPPY) return;
-    if (game_over) { extras_game_start(GAME_FLAPPY, now); return; }
-    game_bird_vy = -52;
-}
-
-static unsigned extras_game_tick(uint32_t now, unsigned have_pitch, int note, float cents)
-{
-    if (!game_mode) return 0;
-    if (game_mode == GAME_FLAPPY) {
-        if (game_over || (uint32_t)(now - game_tick_ms) < 40u) return 0;
-        game_tick_ms = now;
-        game_bird_vy += 6;
-        game_bird_y += game_bird_vy;
-        game_pipe_x -= 3;
-        if (game_pipe_x < -14) {
-            game_pipe_x = 160;
-            game_pipe_gap_y = 18 + (int)((now * 7u + game_score * 17u) % 36u);
-            ++game_score;
-            if (game_score > game_best_flappy) game_best_flappy = game_score;
-        }
-        {
-            int by = game_bird_y / 16;
-            if (by < 2 || by > 76) game_over = 1;
-            if (game_pipe_x < 34 && game_pipe_x + 14 > 24) {
-                if (by - 3 < game_pipe_gap_y || by + 3 > game_pipe_gap_y + 26) game_over = 1;
-            }
-        }
-        return 1;
-    }
-    if (game_mode == GAME_PITCH) {
-        if (have_pitch) {
-            int cls = ((note % 12) + 12) % 12;
-            int c = (int)(cents + (cents >= 0.0f ? 0.5f : -0.5f));
-            if (cls == (int)game_target_note && c >= -12 && c <= 12 &&
-                (!game_hit_ms || (uint32_t)(now - game_hit_ms) > 800u)) {
-                static const unsigned majors[7] = {0, 2, 4, 5, 7, 9, 11};
-                game_hit_ms = now | 1u;
-                ++game_score;
-                if (game_score > game_best_pitch) game_best_pitch = game_score;
-                game_target_note = majors[(game_target_note + game_score + 1u + (now % 3u)) % 7u];
-                return 1;
-            }
-        }
-    }
-    return 0;
-}
 
 #endif
