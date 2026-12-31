@@ -151,7 +151,7 @@ int main(int c,char **v)
  memcpy(image,host_files,sizeof image);memset(store_buf,0,sizeof store_buf);old_file("psn-0",20,FROST_PST_FIRM,400);fw_flash_save(4);settle();check("a save next to an old file that does not read",!capture_client.error && record(4) && files_find(FROST_PST_FIRM,"psn-0"));
  memcpy(host_files,image,sizeof image);++files_epoch;capture_client.error=0;
  /* the computer's writes */
- {uint8_t q[6]={0x7e,7,0,0,0x17,0},r[8]={0x7e,7,1};fw_files_host(q,6,r,8);check("Valeton's presets are refused",!r[2]);q[4]=0x13;q[3]=0xe0;fw_files_host(q,6,r,8);check("the flash below its files is refused",!r[2]);}
+ {uint8_t q[6]={0x7e,7,0,0,0x17,0},r[8]={0x7e,7,1};fw_files_host(q,6,r,8);check("Valeton's presets are refused",!r[2]);q[4]=0x05;q[3]=0xf0;fw_files_host(q,6,r,8);check("the flash below its files is refused",!r[2]);}
  /* a write that does not read back */
  {uint32_t r=record(4);unsigned p=0;fw_flash_save(4);for(i=0;i<400 && !(store_job.step==STORE_DATA && store_job.at>=2000);++i)run(1);store_buf[100]^=0x55;p=store_job.step;settle();
   check("a damaged write fails and keeps the old preset",p==STORE_DATA && capture_client.error==1 && record(4)==r);capture_client.error=0;fw_flash_save(4);settle();check("  and the next save works",!capture_client.error && record(4));}

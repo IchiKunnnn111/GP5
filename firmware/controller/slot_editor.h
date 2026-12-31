@@ -99,9 +99,9 @@ enum { SET_IN_GAIN, SET_OUT_LEVEL, SET_OUT_MODE, SET_CAB, SET_BRIGHT, SET_HOME, 
 #define FROST_HOME_RETURN_MS 15000u
 /* FOOTSWITCH -> LED ON / LED OFF (global_settings.h FROST_LED_*): names on screen and colours (0..32 per channel).
  * MINT and DIM RED are the platform's own on/bypass light; EFFECT uses the category colour of the selected effect. */
-static const char *const led_on_names[FROST_LED_ON_CHOICES]={"MINT","GREEN","BLUE","ICE","PURPLE","PINK","RED","ORANGE","YELLOW","WHITE","EFFECT"};
+static const char *const led_on_names[FROST_LED_ON_CHOICES]={"BAC HA","XANH LA","XANH DUONG","BANG","TIM","HONG","DO","CAM","VANG","TRANG","HIEU UNG"};
 static const uint32_t led_on_rgb[FROST_LED_ON_CHOICES]={1u,GP5_LED(0,32,0),GP5_LED(0,6,32),GP5_LED(6,22,32),GP5_LED(18,0,32),GP5_LED(32,3,16),GP5_LED(32,0,0),GP5_LED(32,9,0),GP5_LED(32,26,0),GP5_LED(28,32,32),0u};
-static const char *const led_off_names[FROST_LED_OFF_CHOICES]={"DIM RED","DARK","DIM BLUE","DIM WHITE","DIM EFFECT"};
+static const char *const led_off_names[FROST_LED_OFF_CHOICES]={"DO MO","TAT","DUONG MO","TRANG MO","THEO FX"};
 static const uint32_t led_off_rgb[FROST_LED_OFF_CHOICES]={0u,GP5_LED(0,0,0),GP5_LED(0,1,5),GP5_LED(2,2,2),0u};
 /* 32k: Global settings is a menu tree. Entries are SET_* rows (leaves),
  * SET_BACK (one level up; saves and leaves at the top) or a submenu. The
@@ -610,26 +610,26 @@ static void settings_value(unsigned row,char out[24])
     case SET_HOME:{const char *t=globals.home==HOME_STOMP?"STOMP":"CHAIN";while(*t)*q++=*t++;*q=0;break;}
     case SET_LIST:{const char *t=globals.list_mode==LIST_SETLIST?"SETLIST":"PRESETS";while(*t)*q++=*t++;*q=0;break;}
     case SET_LOOP:{const char *t=globals.set_loop==LOOP_SETLIST?"SETLIST":"SONG";while(*t)*q++=*t++;*q=0;break;}
-    case SET_HOLD:{const char *t=globals.foot_hold==HOLD_SONG?"SONG":globals.foot_hold?"BACK":"TUNER";while(*t)*q++=*t++;*q=0;break;}
+    case SET_HOLD:{const char *t=globals.foot_hold==HOLD_SONG?"BAI":globals.foot_hold?"LUI":"TUNER";while(*t)*q++=*t++;*q=0;break;}
     case SET_FIRMWARE:{const char *t="FROST";while(*t)*q++=*t++;*q=0;break;}
     case SET_VERSION:{const char *t=FROST_FIRMWARE_TEXT;while(*t)*q++=*t++;*q=0;break;}
-    case SET_TAP_NOTE:{const char *t=tap_note_now()==1u?"DOTTED 1/8":tap_note_now()==2u?"1/8":"1/4";while(*t)*q++=*t++;*q=0;break;}
+    case SET_TAP_NOTE:{const char *t=tap_note_now()==1u?"CHUM 1/8":tap_note_now()==2u?"1/8":"1/4";while(*t)*q++=*t++;*q=0;break;}
     case SET_TEMPO_LIGHT:{const char *t=globals.tempo_light?"ON":"OFF";while(*t)*q++=*t++;*q=0;break;}
     case SET_TAP_TEMPO:{const char *t=tap_tempo_on()?"ON":"OFF";while(*t)*q++=*t++;*q=0;break;}
-    case SET_FOOTSWITCH:{const char *t=globals.footswitch_ctl==FOOT_AB?"A/B":globals.footswitch_ctl==FOOT_CTL?"CTL":"SELECTED";while(*t)*q++=*t++;*q=0;break;}
-    case SET_TAP_TARGET:{const char *t=tap_target_now()?"GLOBAL":"SELECTED";while(*t)*q++=*t++;*q=0;break;}
-    case SET_LED_ON:{const char *t=(globals.led_custom_flags&1u)?"CUSTOM":led_on_names[globals.led_on];while(*t)*q++=*t++;*q=0;break;}
-    case SET_LED_OFF:{const char *t=(globals.led_custom_flags&2u)?"CUSTOM":led_off_names[globals.led_off];while(*t)*q++=*t++;*q=0;break;}
-    case SET_WALLPAPER:{const char *t=!globals.wallpaper_on?"OFF":wallpaper_valid()?"ON":"NONE";while(*t)*q++=*t++;*q=0;break;}
+    case SET_FOOTSWITCH:{const char *t=globals.footswitch_ctl==FOOT_AB?"A/B":globals.footswitch_ctl==FOOT_CTL?"CTL":"DA CHON";while(*t)*q++=*t++;*q=0;break;}
+    case SET_TAP_TARGET:{const char *t=tap_target_now()?"TAT CA":"DA CHON";while(*t)*q++=*t++;*q=0;break;}
+    case SET_LED_ON:{const char *t=(globals.led_custom_flags&1u)?"TU CHON":led_on_names[globals.led_on];while(*t)*q++=*t++;*q=0;break;}
+    case SET_LED_OFF:{const char *t=(globals.led_custom_flags&2u)?"TU CHON":led_off_names[globals.led_off];while(*t)*q++=*t++;*q=0;break;}
+    case SET_WALLPAPER:{const char *t=!globals.wallpaper_on?"OFF":wallpaper_valid()?"ON":"TRONG";while(*t)*q++=*t++;*q=0;break;}
     case SET_WP_BRIGHT:q=number(q,globals.wallpaper_bright);*q++='%';*q=0;break;
-    case SET_LED_PRESET:{const char *t=globals.led_preset_mode?"PER PST":"GLOBAL";while(*t)*q++=*t++;*q=0;break;}
+    case SET_LED_PRESET:{const char *t=globals.led_preset_mode?"THEO PST":"CHUNG";while(*t)*q++=*t++;*q=0;break;}
     case SET_LED_ON_R:q=number(q,globals.led_on_rgb[0]);*q=0;break;
     case SET_LED_ON_G:q=number(q,globals.led_on_rgb[1]);*q=0;break;
     case SET_LED_ON_B:q=number(q,globals.led_on_rgb[2]);*q=0;break;
     case SET_LED_OFF_R:q=number(q,globals.led_off_rgb[0]);*q=0;break;
     case SET_LED_OFF_G:q=number(q,globals.led_off_rgb[1]);*q=0;break;
     case SET_LED_OFF_B:q=number(q,globals.led_off_rgb[2]);*q=0;break;
-    case SET_CHAIN:{const char *t=globals.chain_size==0u?"SMALL":globals.chain_size==2u?"LARGE":"MEDIUM";while(*t)*q++=*t++;*q=0;break;}
+    case SET_CHAIN:{const char *t=globals.chain_size==0u?"NHO":globals.chain_size==2u?"LON":"VUA";while(*t)*q++=*t++;*q=0;break;}
     default:*q=0;
     }
 }
@@ -769,14 +769,14 @@ static uint16_t part_color(const char *name,unsigned index)
 static void render_stage2b(const char *message)
 {
     static const char *const labels[]={"INPUT GAIN","OUTPUT LEVEL","OUTPUT MODE","CAB OVERRIDE","BRIGHTNESS","HOME SCREEN","FOOTSWITCH HOLD","VERSION","RESET SETTINGS","FACTORY RESET","GLOBAL BASS","GLOBAL MIDDLE","GLOBAL TREBLE","TAP NOTE","TEMPO LIGHT","TAP TEMPO","TAP TARGET","BACK","FOOTSWITCH","FIRMWARE","DIRECT MONITORING","BLUETOOTH","LED ON","LED OFF","SIGNAL CHAIN","LIST","USB RECORDING","INSTRUMENT","SETLIST LOOP"};
-    static const char *const menus[]={"AUDIO","DISPLAY","SYSTEM","GLOBAL EQ","TAP TEMPO","FOOTSWITCH"};
-    static const char *const titles[SM_MENUS]={"GLOBAL SETTINGS","AUDIO","DISPLAY","SYSTEM","AUDIO / GLOBAL EQ","TAP TEMPO","FOOTSWITCH"};
+    static const char *const menus[]={"AM THANH","HIEN THI","HE THONG","EQ CHUNG","TAP NHIP","CHAN BAM"};
+    static const char *const titles[SM_MENUS]={"CAI DAT CHUNG","AM THANH","HIEN THI","HE THONG","AM THANH / EQ CHUNG","TAP NHIP","CHAN BAM"};
     unsigned i;char value[24];
     if(view==SETTINGS_VALUE && global_eq_view_render(settings_row,message))return;
     if(view==SETTINGS || view==SETTINGS_VALUE){
         /* three big rows, no hint line; the labels short for the screen (the settings are unchanged) */
-        static const char *const shorts[SET_ROWS]={"INPUT","OUTPUT","MODE","CAB OVR","BRIGHT","HOME","HOLD","VER","RESET","FACTORY",
-            "BASS","MIDDLE","TREBLE","NOTE","TEMPO LED","TAP TEMPO","TARGET","BACK","FOOTSW","FW","MONITOR","BLUETOOTH","LED ON","LED OFF","CHAIN","LIST","REC","INSTR","LOOP","B1 FREQ","B2 FREQ","B3 FREQ","B1 Q","B2 Q","B3 Q","POWER","SHELVES","WALLPAPER","WP BRIGHT","LED MODE","ON R","ON G","ON B","OFF R","OFF G","OFF B"};
+        static const char *const shorts[SET_ROWS]={"DAU VAO","DAU RA","CHE DO","TAT CAB","DO SANG","TRANG CHU","GIU CHAN","PHIEN BAN","MAC DINH","XOA HET",
+            "BASS","MIDDLE","TREBLE","NOT NHIP","DEN NHIP","TAP NHIP","MUC TIEU","QUAY LAI","CHAN BAM","FW","MONITOR","BLUETOOTH","DEN BAT","DEN TAT","CHUOI FX","DANH SACH","GHI AM","NHAC CU","LAP BAI","B1 FREQ","B2 FREQ","B3 FREQ","B1 Q","B2 Q","B3 Q","NGUON","LOAI EQ","HINH NEN","SANG NEN","CHE DO DEN","BAT R","BAT G","BAT B","TAT R","TAT G","TAT B"};
         unsigned count=settings_count(settings_menu),first=settings_pos>=3?settings_pos-2:0;
         (void)labels;
         list_title(titles[settings_menu],message);
@@ -792,10 +792,10 @@ static void render_stage2b(const char *message)
     }else if(view==SETTINGS_CONFIRM){
         /* the question in the title (yellow), the answers as big rows */
         unsigned factory=settings_row==SET_FACTORY;
-        {const char *q=message?message:factory?(factory_stage?"ERASE AMPS AND IRS TOO?":"ERASE EVERYTHING?"):"SETTINGS TO DEFAULTS?";
+        {const char *q=message?message:factory?(factory_stage?"XOA CA AMP VA IR?":"XOA TAT CA DU LIEU?"):"VE MAC DINH?";
          if((int)length(q)*7<=150)text_bold(5,3,q,LIST_ALERT);else text(5,3,q,LIST_ALERT);line(4,12,155,12,WIRE);}
-        list_row(0,"CANCEL",INK,!settings_confirm,0);
-        list_row(1,factory?(factory_stage?"ERASE ALL":"YES"):"RESET",INK,settings_confirm,0);
+        list_row(0,"HUY",INK,!settings_confirm,0);
+        list_row(1,factory?(factory_stage?"XOA HET":"DONG Y"):"DAT LAI",INK,settings_confirm,0);
     }else if(view==PRESET_HOME){
         /* LIST (design V2): the preset as a card, its number (and "*" when edited) small at the top left, the DSP load
          * small at the top right, the name centred as big as it fits under them. 2026-12-06: always light, the website's
@@ -824,18 +824,18 @@ static void render_stage2b(const char *message)
             round_fill(0,0,160,80,6,set_pick_error?COLOR(255,69,69):rgb_color(song_rgb[set_pick%6u]));
             text_bold(6,4,"SONG",ink);text_bold(155-((int)length(at)*7-1),4,at,ink);
             setlist_name(song+2u,name);card_line_fit(6,16,148,42,name,ink);
-            {const char *t=set_pick_error?"PRESET MISSING":"TAP TO START";text_bold(80-((int)length(t)*7-1)/2,66,t,ink);}
+            {const char *t=set_pick_error?"THIEU PRESET":"BAM DE CHAY";text_bold(80-((int)length(t)*7-1)/2,66,t,ink);}
             if(message){rect(0,68,160,12,BG);text(5,71,message,LIST_ALERT);}
         }else if(song && part){
             uint16_t sc=rgb_color(song_rgb[set_order%6u]);
             setlist_name(part,name);
             round_fill(0,0,160,80,6,set_error?COLOR(255,69,69):part_color(name,set_part));
             round_fill(0,0,160,30,6,sc);rect(0,20,160,10,sc);rect(0,30,160,2,BG);   /* a dark line keeps close colours apart */
-            if(set_error)card_line_fit(6,35,148,41,"PRESET MISSING",ink);else card_line_fit(6,35,148,41,name,ink);
+            if(set_error)card_line_fit(6,35,148,41,"THIEU PRESET",ink);else card_line_fit(6,35,148,41,name,ink);
             setlist_name(song+2u,name);card_line_fit(6,3,148,24,name,ink);
             if(message){rect(0,68,160,12,BG);text(5,71,message,LIST_ALERT);}
-        }else if(setlist_updating()){round_fill(0,0,160,80,6,COLOR(72,216,120));text_heavy(6,20,"UPDATING",ink,2);text_bold(6,50,"PLEASE WAIT",ink);}
-        else {round_fill(0,0,160,80,6,COLOR(72,216,120));text_heavy(6,20,"NO SETLIST",ink,2);text_bold(6,50,"ADD SONGS ON",ink);text_bold(6,62,"THE WEBSITE",ink);}
+        }else if(setlist_updating()){round_fill(0,0,160,80,6,COLOR(72,216,120));text_heavy(6,20,"DANG CAP NHAT",ink,2);text_bold(6,50,"VUI LONG CHO",ink);}
+        else {round_fill(0,0,160,80,6,COLOR(72,216,120));text_heavy(6,20,"CHUA CO BAI",ink,2);text_bold(6,50,"THEM BAI TREN",ink);text_bold(6,62,"TRANG WEB",ink);}
     }else if(view==TUNER){
         static const char *const names[12]={"C","C","D","D","E","F","F","G","G","A","A","B"};
         static const unsigned sharp[12]={0,1,0,1,0,0,1,0,1,0,1,0};
@@ -929,7 +929,7 @@ static void render_loop(void)
 static void render_popup(void)
 {
     if(loop_shown()){render_loop();return;}
-    const char *title=popup_kind==1?"CHAIN TOO BIG":popup_kind==3?"MEMORY IN USE":popup_kind==4?"ONLY ONE":popup_kind==5?"OLD PRESET":"DSP LIMIT",*hint=popup_kind==4?"ONE NAM AND ONE IR":popup_kind==5?"PICK NAM AND IR":popup_kind==6?"GLOBAL EQ IS OFF":"REMOVE AN EFFECT";
+    const char *title=popup_kind==1?"QUA NHIEU FX":popup_kind==3?"DUNG CHUNG RAM":popup_kind==4?"CHI 1 KHOI":popup_kind==5?"PRESET CU":"QUA TAI DSP",*hint=popup_kind==4?"1 NAM VA 1 IR":popup_kind==5?"CHON NAM VA IR":popup_kind==6?"EQ CHUNG DA TAT":"BO BOT HIEU UNG";
     char lost[12];
     if(popup_kind==5 && old_left_out){char *q=number(lost,old_left_out);const char *t=" LEFT OUT";while(*t)*q++=*t++;*q=0;title=lost;if(!old_was_fcm)hint="NOT IN THIS VERSION";}
     char shares[24];
@@ -943,9 +943,9 @@ static void render_popup(void)
         ms[0]=0;
         if(beat){unsigned bpm=(60000u+beat/2u)/beat;q=number(q,bpm);*q++=' ';*q++='B';*q++='P';*q++='M';*q=0;
                  q=number(ms,tap_count?tap_period(beat):beat);*q++=' ';*q++='M';*q++='S';*q=0;}
-        else {const char *t="TAP";while(*t)*q++=*t++;*q=0;q=ms;t="ON THE BEAT";while(*t)*q++=*t++;*q=0;}
+        else {const char *t="TAP";while(*t)*q++=*t++;*q=0;q=ms;t="THEO NHIP";while(*t)*q++=*t++;*q=0;}
         rect(0,0,160,80,y);
-        text_bold(5,3,tap_target_now()?"GLOBAL TAP":"TAP TEMPO",BG);
+        text_bold(5,3,tap_target_now()?"TAP CHUNG":"TAP NHIP",BG);
         text_bold(156-((int)length(ms)*7-1),3,ms,BG);
         stomp_name(4,12,152,66,big,BG);return;
     }
@@ -1054,7 +1054,7 @@ static void render(void)
         unsigned cur=kind?ir_cabs[selected]:(unsigned)editor_integer(&editor,selected,0);char label[24];
         list_title(kind==2u?"NAM CABS":kind?"CAB IR":"NAM MODELS",message?message:list_notice);
         for(i=first;i<total && i<first+3u;++i){
-            if(i+1u==total)list_row(i-first,"BACK",INK,i==list_pos,0);
+            if(i+1u==total)list_row(i-first,"QUAY LAI",INK,i==list_pos,0);
             else{unsigned have=pick_row(kind,i,label);list_row(i-first,label,have?INK:WIRE,i==list_pos,i==cur);}
         }
     }else if(view==PRESETS || view==PRESET_CONFIRM){
@@ -1065,15 +1065,15 @@ static void render(void)
             for(i=first;i<PRESET_ROWS && i<first+3;++i){
                 unsigned c=preset_row_at(i);
                 if(c<FROST_PRESETS)preset_label(c,label);
-                if(c==PRESET_ROW_SAVE)list_row(i-first,"SAVE PRESET",current_preset<FROST_PRESETS?INK:WIRE,c==preset_choice,0);
-                else list_row(i-first,c==FROST_PRESETS?"BACK":label,c<FROST_PRESETS && !store_preset(c)?WIRE:INK,c==preset_choice,c<FROST_PRESETS && c==current_preset);
+                if(c==PRESET_ROW_SAVE)list_row(i-first,"LUU PRESET",current_preset<FROST_PRESETS?INK:WIRE,c==preset_choice,0);
+                else list_row(i-first,c==FROST_PRESETS?"QUAY LAI":label,c<FROST_PRESETS && !store_preset(c)?WIRE:INK,c==preset_choice,c<FROST_PRESETS && c==current_preset);
             }
         }else{
             /* the preset's name in the title, or (yellow) what the chosen answer does; the answers as big rows */
-            static const char *const answers[4]={"CANCEL","LOAD","SAVE","NAME"};
+            static const char *const answers[4]={"HUY","MO","LUU","TEN"};
             unsigned stored=store_preset(preset_choice)!=0,first=preset_action==3u?1u:0u;const char *q;
             preset_label(preset_choice,label);
-            q=message?message:preset_action==3?(stored?"RENAME THIS PRESET?":"SAVE WITH A NAME?"):preset_action==2?(stored?"OVERWRITE THIS PRESET?":"SAVE THE SOUND HERE?"):preset_action==1?(stored?"REPLACE ALL EDITS?":"LOAD EMPTY CHAIN?"):label;
+            q=message?message:preset_action==3?(stored?"DOI TEN PRESET?":"LUU VOI TEN?"):preset_action==2?(stored?"GHI DE PRESET?":"LUU VAO DAY?"):preset_action==1?(stored?"BO THAY DOI CU?":"MO CHUOI TRONG?"):label;
             {uint16_t c=message || preset_action?LIST_ALERT:INK;if((int)length(q)*7<=150)text_bold(5,3,q,c);else text(5,3,q,c);line(4,12,155,12,WIRE);}
             for(i=0;i<3u;++i)list_row(i,answers[first+i],INK,preset_action==first+i,0);   /* NAME scrolls the list up one */
         }
@@ -1144,7 +1144,7 @@ static void render(void)
             wc=turning?FOCUS:sel?color:INK;
             if(sel){int v=view==VALUE;round_fill(cx-25,1,50,78,5,color);round_fill(cx-24+v,2+v,48-2*v,76-2*v,4,BG);}
             if(rk!=ROW_PARAM){   /* the block's other controls */
-                const char *top=rk==ROW_CAB?"CAB":rk==ROW_POSITION?"POSITION":rk==ROW_REMOVE?(turning?"SURE":"REMOVE"):rk==ROW_CTL?"CTL":rk==ROW_ACTIVE?"POWER":"BACK";
+                const char *top=rk==ROW_CAB?"CAB":rk==ROW_POSITION?"VI TRI":rk==ROW_REMOVE?(turning?"CHAC?":"XOA"):rk==ROW_CTL?"CTL":rk==ROW_ACTIVE?"NGUON":"LUI";
                 uint16_t tc=sel?color:INK;
                 if(rk==ROW_REMOVE && turning)tc=COLOR(255,69,69);
                 if(rk!=ROW_CAB)menu_word(cx,6,top,tc,46);   /* the IR logo fills its place */
@@ -1999,8 +1999,8 @@ static void globals_erase_screen(unsigned done,unsigned total)
     if(done && w==shown)return;
     shown=w;
     if(!done){
-        rect(0,0,160,80,BG);text_bold(21,10,"RESET IN PROGRESS",LIST_ALERT);text_center(27,"PLEASE WAIT",INK,2);
-        rect(15,48,130,8,WIRE);rect(16,49,128,6,BG);text_center(66,"KEEP THE POWER ON",MUTED,1);
+        rect(0,0,160,80,BG);text_bold(21,10,"DANG XOA DU LIEU",LIST_ALERT);text_center(27,"VUI LONG CHO",INK,2);
+        rect(15,48,130,8,WIRE);rect(16,49,128,6,BG);text_center(66,"KHONG TAT NGUON",MUTED,1);
     }
     rect(17,50,(int)w,4,FOCUS);
     for(y=done?48u:0u;y<(done?56u:80u);y+=8u){band_sent[y>>3]=band_hash(framebuffer+y*160u);gp5_blit(0,y,160,8,framebuffer+y*160u);}
