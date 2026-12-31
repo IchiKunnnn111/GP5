@@ -50,7 +50,7 @@ int main(int c,char **v)
 {
     static uint32_t capture[1152];unsigned i,captured,ok;FILE *h=fopen(v[1],"rb");uint8_t changed[6]={0x7e,0x0e,0x46,0x4e,0x46,0x31};
     captured=(unsigned)fread(capture,1,sizeof capture,h);fclose(h);if(!captured)return 2;
-    memset(web_store,0xff,sizeof web_store);ge_init();host_load_budget=211000u;frost_store_scan();settle();settle();
+    memset(web_store,0xff,sizeof web_store);memset(web_wp,0xff,sizeof web_wp);ge_init();host_load_budget=211000u;frost_store_scan();settle();settle();
     if(c>3 && !strcmp(v[c-1],"serve"))return serve();
     for(i=0;i<9;++i)if(ge_type(i)!=FROST_EMPTY){(void)ge_type_change(i,FROST_EMPTY);settle();}
     check("the NAM goes in over USB",ask4(0x17,0,FROST_NAM));settle();check("  and starts on",editor.desired_enabled[0] && editor.enabled[0]);
