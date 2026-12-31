@@ -1,0 +1,85 @@
+name: Web tools (GitHub Pages)
+# Manual deployment: stage web/ and optionally bundle a verified Release asset.
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Published firmware tag: vX.Y.Z[-beta.N] or frost-screen-YYYYMMDD[-N] (blank: editor only)'
+        required: false
+        default: ''
+        type: string
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Native compiler prerequisites
+        run: sudo apt-get update && sudo apt-get install -y clang
+      - name: Source and documentation checks
+        run: python tools/check_repository.py --require-empty-build
+      - name: Converter, release and pedal-file checks
+        env:
+          CC: clang
+          PYTHONDONTWRITEBYTECODE: '1'
+          PYTHONPATH: tests
+        run: python -m unittest test_fcm_converter test_web_pedal test_pedal_files test_web_store test_ir_files test_package_beta test_pages -v
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Stage editor and selected firmware
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        shell: bash
+        run: |
+          if [[ "$RELEASE_TAG" =~ ^frost-screen-[0-9]{8}(-[0-9]+)?$ ]]; then
+            # The fork's releases: one Frost_GP5_screen_*.bin; stage it under the version it carries.
+            gh release download "$RELEASE_TAG" --repo "$GH_REPO" --pattern 'Frost_GP5_*.bin' --pattern SHA256SUMS.txt --dir "$RUNNER_TEMP/fork-release"
+            images=("$RUNNER_TEMP"/fork-release/Frost_GP5_*.bin)
+            [ "${#images[@]}" -eq 1 ] || { echo 'Expected exactly one Frost_GP5_*.bin in the release'; exit 1; }
+            version="$(node tools/fork_release_image.mjs "${images[0]}" "$RUNNER_TEMP/fork-release/SHA256SUMS.txt" "$RUNNER_TEMP/frost-release")"
+            image="Frost_GP5_${version}.bin"
+          fi
+          if [ -n "$RELEASE_TAG" ]; then
+            if [ -z "${version:-}" ]; then
+              [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]] || { echo 'Expected vX.Y.Z, vX.Y.Z-beta.N or frost-screen-YYYYMMDD[-N]'; exit 1; }
+              version="${RELEASE_TAG#v}"
+              image="Frost_GP5_${version}.bin"
+              gh release download "$RELEASE_TAG" --repo "$GH_REPO" --pattern "$image" --pattern SHA256SUMS.txt --dir "$RUNNER_TEMP/frost-release"
+            fi
+            node tools/prepare_pages.mjs --out "$RUNNER_TEMP/frost-pages" --firmware "$RUNNER_TEMP/frost-release/$image" --checksums "$RUNNER_TEMP/frost-release/SHA256SUMS.txt" --version "$version"
+            FROST_TEST_FIRMWARE="$RUNNER_TEMP/frost-release/$image" FROST_TEST_VERSION="$version" PYTHONPATH=tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_web_flasher test_pages -v
+          else
+            node tools/prepare_pages.mjs --out "$RUNNER_TEMP/frost-pages"
+          fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/frost-pages
+      - id: deployment
+        uses: actions/deploy-pages@v4
