@@ -367,6 +367,30 @@ controller = new ControllerView($('controller'), {
       await exclusive('Clearing wallpaper', async () => { ok = await wpClear(state.files); }, async () => {});
       return ok;
     },
+    getExtras: async () => {
+      if (state.mode !== 'frost' || !state.pedal) return null;
+      const r = await state.pedal.ask([0x7e, 0x25, 0x07]);
+      if (!r || r.length < 37 || r[2] !== 1) return null;
+      let bootMsg = '';
+      for (let i = 13; i < 37 && r[i]; i++) bootMsg += String.fromCharCode(r[i]);
+      return { ledFx: r[3], ledFxSpeed: r[4], tunerLed: r[5], wpTint: r[6], autoDim: r[7], screensaver: r[8], stealth: r[9], dailyMood: r[10], stageLock: r[11], secret: r[12], bootMsg };
+    },
+    setExtras: async (ex) => {
+      const r = await state.pedal.ask([0x7e, 0x25, 0x08, ex.ledFx, ex.ledFxSpeed, ex.tunerLed, ex.wpTint ? 1 : 0, ex.autoDim, ex.screensaver, ex.stealth ? 1 : 0, ex.dailyMood ? 1 : 0, ex.stageLock ? 1 : 0, ex.secret ? 1 : 0]);
+      if (!r || r[2] !== 1) throw new Error('Update firmware to configure extras');
+    },
+    setBootMsg: async (msg) => {
+      const clean = [...String(msg || '').toUpperCase().replace(/[^A-Z0-9 !?.,:/+\-]/g, ' ').slice(0, 24)].map(c => c.charCodeAt(0));
+      const r = await state.pedal.ask([0x7e, 0x25, 0x09, ...clean]);
+      if (!r || r[2] !== 1) throw new Error('Update firmware to set boot message');
+    },
+    getStats: async () => {
+      if (state.mode !== 'frost' || !state.pedal) return null;
+      const r = await state.pedal.ask([0x7e, 0x25, 0x0a]);
+      if (!r || r.length < 12 || r[2] !== 1) return null;
+      const sec = (r[3] | (r[4] << 8) | (r[5] << 16) | (r[6] << 24)) >>> 0;
+      return { timerSec: sec, bestFlappy: r[7] | (r[8] << 8), bestPitch: r[9] | (r[10] << 8), secret: r[11] };
+    },
   },
 });
 // The diagnostic report (About page, Controller page): the pedal, the controller and the looper as the page knows them.

@@ -148,7 +148,7 @@ static unsigned frost_files_host(const uint8_t *q,unsigned len,uint8_t *pl,unsig
         ++files_epoch;files_host_write_ms=gp5_ms();files_host_written=1;
         if(a==0x31464e46u){frost_store_scan();pl[2]=1;return 3;}
         /* the first: regular Frost's amp files, which a restored backup may hold */
-        pl[2]=a==0x4d434646u || a==0x42524946u || a==0x54535046u || a==0x424c4746u || a==0x44454c46u;return 3;
+        pl[2]=a==0x4d434646u || a==0x42524946u || a==0x54535046u || a==0x424c4746u || a==0x44454c46u || a==0x54584546u;return 3;
     }
     return 0;
 }

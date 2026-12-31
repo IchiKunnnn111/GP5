@@ -14,6 +14,7 @@
 #include "global_settings.h"
 #include "wallpaper.h"
 #include "preset_led_store.h"
+#include "frost_extras.h"
 #include "engine/peq_controls.h"
 #include "ir_file_client.h"
 #include "firmware/protocol/expression_wire.h"
@@ -94,7 +95,7 @@ static unsigned foot_down,foot_long,foot_pending,tuner_ref_dirty,tuner_ref_unloc
 static uint32_t foot_down_ms;
 static unsigned tuner_home;                      /* the home view to return to */
 /* Stage 2b: global settings menu, home screens, long press (docs/User%20Guide.md). */
-enum { SET_IN_GAIN, SET_OUT_LEVEL, SET_OUT_MODE, SET_CAB, SET_BRIGHT, SET_HOME, SET_HOLD, SET_VERSION, SET_RESET, SET_FACTORY, SET_EQ_BASS, SET_EQ_MIDDLE, SET_EQ_TREBLE, SET_TAP_NOTE, SET_TEMPO_LIGHT, SET_TAP_TEMPO, SET_TAP_TARGET, SET_BACK, SET_FOOTSWITCH, SET_FIRMWARE, SET_DIRECT_MONITOR, SET_BLUETOOTH, SET_LED_ON, SET_LED_OFF, SET_CHAIN, SET_LIST, SET_USB_REC, SET_INSTRUMENT, SET_LOOP, SET_EQ_F1, SET_EQ_F2, SET_EQ_F3, SET_EQ_Q1, SET_EQ_Q2, SET_EQ_Q3, SET_EQ_POWER, SET_EQ_SHELVES, SET_WALLPAPER, SET_WP_BRIGHT, SET_LED_PRESET, SET_LED_ON_R, SET_LED_ON_G, SET_LED_ON_B, SET_LED_OFF_R, SET_LED_OFF_G, SET_LED_OFF_B, SET_ROWS };
+enum { SET_IN_GAIN, SET_OUT_LEVEL, SET_OUT_MODE, SET_CAB, SET_BRIGHT, SET_HOME, SET_HOLD, SET_VERSION, SET_RESET, SET_FACTORY, SET_EQ_BASS, SET_EQ_MIDDLE, SET_EQ_TREBLE, SET_TAP_NOTE, SET_TEMPO_LIGHT, SET_TAP_TEMPO, SET_TAP_TARGET, SET_BACK, SET_FOOTSWITCH, SET_FIRMWARE, SET_DIRECT_MONITOR, SET_BLUETOOTH, SET_LED_ON, SET_LED_OFF, SET_CHAIN, SET_LIST, SET_USB_REC, SET_INSTRUMENT, SET_LOOP, SET_EQ_F1, SET_EQ_F2, SET_EQ_F3, SET_EQ_Q1, SET_EQ_Q2, SET_EQ_Q3, SET_EQ_POWER, SET_EQ_SHELVES, SET_WALLPAPER, SET_WP_BRIGHT, SET_LED_PRESET, SET_LED_ON_R, SET_LED_ON_G, SET_LED_ON_B, SET_LED_OFF_R, SET_LED_OFF_G, SET_LED_OFF_B, SET_LED_FX, SET_LED_FX_SPEED, SET_TUNER_LED, SET_WP_TINT, SET_AUTO_DIM, SET_SCREENSAVER, SET_STEALTH, SET_DAILY_MOOD, SET_STAGE_LOCK, SET_TIMER, SET_GAME_FLAPPY, SET_GAME_PITCH, SET_SECRET, SET_ROWS };
 #define FROST_LONG_PRESS_MS 700u
 #define FROST_HOME_RETURN_MS 15000u
 /* FOOTSWITCH -> LED ON / LED OFF (global_settings.h FROST_LED_*): names on screen and colours (0..32 per channel).
@@ -108,27 +109,28 @@ static const uint32_t led_off_rgb[FROST_LED_OFF_CHOICES]={0u,GP5_LED(0,0,0),GP5_
  * highlighted leaf stays in settings_row, so editing is unchanged. */
 /* 2026-12-19: the footswitch settings (what a tap does, HOLD, LED ON, LED OFF) have their own FOOTSWITCH menu, out of
  * DISPLAY. Only the menus moved: the settings and their storage are unchanged. */
-enum { SM_TOP, SM_AUDIO, SM_DISPLAY, SM_SYSTEM, SM_EQ, SM_TAP, SM_FOOT, SM_MENUS };
-enum { SE_AUDIO=64, SE_DISPLAY, SE_SYSTEM, SE_EQ, SE_TAP, SE_FOOT };
-static const uint8_t settings_menus[SM_MENUS][13]={
-    {SE_AUDIO,SE_DISPLAY,SE_FOOT,SE_TAP,SE_SYSTEM,SET_BACK,255,255,255},
+enum { SM_TOP, SM_AUDIO, SM_DISPLAY, SM_SYSTEM, SM_EQ, SM_TAP, SM_FOOT, SM_EXTRAS, SM_MENUS };
+enum { SE_AUDIO=64, SE_DISPLAY, SE_SYSTEM, SE_EQ, SE_TAP, SE_FOOT, SE_EXTRAS };
+static const uint8_t settings_menus[SM_MENUS][15]={
+    {SE_AUDIO,SE_DISPLAY,SE_FOOT,SE_TAP,SE_SYSTEM,SE_EXTRAS,SET_BACK,255,255,255,255,255,255,255,255},
 #ifdef FROST_USB_AUDIO
-    {SET_IN_GAIN,SET_OUT_LEVEL,SET_OUT_MODE,SET_CAB,SE_EQ,SET_DIRECT_MONITOR,SET_INSTRUMENT,SET_BACK,255},
+    {SET_IN_GAIN,SET_OUT_LEVEL,SET_OUT_MODE,SET_CAB,SE_EQ,SET_DIRECT_MONITOR,SET_INSTRUMENT,SET_BACK,255,255,255,255,255,255,255},
 #else
-    {SET_IN_GAIN,SET_OUT_LEVEL,SET_OUT_MODE,SET_CAB,SE_EQ,SET_INSTRUMENT,SET_BACK,255,255},
+    {SET_IN_GAIN,SET_OUT_LEVEL,SET_OUT_MODE,SET_CAB,SE_EQ,SET_INSTRUMENT,SET_BACK,255,255,255,255,255,255,255,255},
 #endif
-    {SET_HOME,SET_CHAIN,SET_LIST,SET_LOOP,SET_BRIGHT,SET_WALLPAPER,SET_WP_BRIGHT,SET_BACK,255},
+    {SET_HOME,SET_CHAIN,SET_LIST,SET_LOOP,SET_BRIGHT,SET_WALLPAPER,SET_WP_BRIGHT,SET_BACK,255,255,255,255,255,255,255},
 #ifdef FROST_USB_AUDIO
-    {SET_FIRMWARE,SET_VERSION,SET_BLUETOOTH,SET_RESET,SET_FACTORY,SET_BACK,255,255,255},
+    {SET_FIRMWARE,SET_VERSION,SET_BLUETOOTH,SET_RESET,SET_FACTORY,SET_BACK,255,255,255,255,255,255,255,255,255},
 #else
-    {SET_FIRMWARE,SET_VERSION,SET_RESET,SET_FACTORY,SET_BACK,255,255,255,255},
+    {SET_FIRMWARE,SET_VERSION,SET_RESET,SET_FACTORY,SET_BACK,255,255,255,255,255,255,255,255,255,255},
 #endif
-    {SET_EQ_POWER,SET_EQ_SHELVES,SET_EQ_Q1,SET_EQ_F1,SET_EQ_BASS,SET_EQ_Q2,SET_EQ_F2,SET_EQ_MIDDLE,SET_EQ_Q3,SET_EQ_F3,SET_EQ_TREBLE,SET_BACK,255},
-    {SET_TAP_TEMPO,SET_TAP_NOTE,SET_TAP_TARGET,SET_TEMPO_LIGHT,SET_BACK,255,255,255,255},
-    {SET_FOOTSWITCH,SET_HOLD,SET_LED_ON,SET_LED_ON_R,SET_LED_ON_G,SET_LED_ON_B,SET_LED_OFF,SET_LED_OFF_R,SET_LED_OFF_G,SET_LED_OFF_B,SET_LED_PRESET,SET_BACK,255}};
+    {SET_EQ_POWER,SET_EQ_SHELVES,SET_EQ_Q1,SET_EQ_F1,SET_EQ_BASS,SET_EQ_Q2,SET_EQ_F2,SET_EQ_MIDDLE,SET_EQ_Q3,SET_EQ_F3,SET_EQ_TREBLE,SET_BACK,255,255,255},
+    {SET_TAP_TEMPO,SET_TAP_NOTE,SET_TAP_TARGET,SET_TEMPO_LIGHT,SET_BACK,255,255,255,255,255,255,255,255,255,255},
+    {SET_FOOTSWITCH,SET_HOLD,SET_LED_ON,SET_LED_ON_R,SET_LED_ON_G,SET_LED_ON_B,SET_LED_OFF,SET_LED_OFF_R,SET_LED_OFF_G,SET_LED_OFF_B,SET_LED_PRESET,SET_BACK,255,255,255},
+    {SET_LED_FX,SET_LED_FX_SPEED,SET_TUNER_LED,SET_WP_TINT,SET_AUTO_DIM,SET_SCREENSAVER,SET_STEALTH,SET_DAILY_MOOD,SET_STAGE_LOCK,SET_TIMER,SET_GAME_FLAPPY,SET_GAME_PITCH,SET_SECRET,SET_BACK,255}};
 /* Submenu entry SE_* <-> menu SM_*: SE_AUDIO..SE_SYSTEM map in order. */
-static unsigned settings_submenu(unsigned entry){return entry==SE_EQ?SM_EQ:entry==SE_TAP?SM_TAP:entry==SE_FOOT?SM_FOOT:SM_AUDIO+entry-SE_AUDIO;}
-static unsigned settings_menu_entry(unsigned menu){return menu==SM_EQ?SE_EQ:menu==SM_TAP?SE_TAP:menu==SM_FOOT?SE_FOOT:SE_AUDIO+menu-SM_AUDIO;}
+static unsigned settings_submenu(unsigned entry){return entry==SE_EQ?SM_EQ:entry==SE_TAP?SM_TAP:entry==SE_FOOT?SM_FOOT:entry==SE_EXTRAS?SM_EXTRAS:SM_AUDIO+entry-SE_AUDIO;}
+static unsigned settings_menu_entry(unsigned menu){return menu==SM_EQ?SE_EQ:menu==SM_TAP?SE_TAP:menu==SM_FOOT?SE_FOOT:menu==SM_EXTRAS?SE_EXTRAS:SE_AUDIO+menu-SM_AUDIO;}
 static unsigned settings_menu,settings_pos;
 static unsigned boot_nam_on;
 static unsigned factory_stage,settings_row,settings_dirty,settings_confirm,para_down,para_long,current_preset,last_preset_dirty,boot_load_done;
@@ -629,6 +631,19 @@ static void settings_value(unsigned row,char out[24])
     case SET_LED_OFF_R:q=number(q,globals.led_off_rgb[0]);*q=0;break;
     case SET_LED_OFF_G:q=number(q,globals.led_off_rgb[1]);*q=0;break;
     case SET_LED_OFF_B:q=number(q,globals.led_off_rgb[2]);*q=0;break;
+    case SET_LED_FX:{const char *t=extras_fx_names[extras.led_fx];while(*t)*q++=*t++;*q=0;break;}
+    case SET_LED_FX_SPEED:q=number(q,extras.led_fx_speed);*q=0;break;
+    case SET_TUNER_LED:{const char *t=extras_tuner_led_names[extras.tuner_led_mode];while(*t)*q++=*t++;*q=0;break;}
+    case SET_WP_TINT:{const char *t=extras.wp_tint?"ON":"OFF";while(*t)*q++=*t++;*q=0;break;}
+    case SET_AUTO_DIM:{const char *t=extras_dim_names[extras.auto_dim_idx];while(*t)*q++=*t++;*q=0;break;}
+    case SET_SCREENSAVER:{const char *t=extras_saver_names[extras.screensaver];while(*t)*q++=*t++;*q=0;break;}
+    case SET_STEALTH:{const char *t=extras.stealth?"ON":"OFF";while(*t)*q++=*t++;*q=0;break;}
+    case SET_DAILY_MOOD:{const char *t=extras.daily_mood?"ON":"OFF";while(*t)*q++=*t++;*q=0;break;}
+    case SET_STAGE_LOCK:{const char *t=extras.stage_lock?"ON":"OFF";while(*t)*q++=*t++;*q=0;break;}
+    case SET_TIMER:extras_format_timer(gp5_ms(),out);break;
+    case SET_GAME_FLAPPY:if(game_best_flappy){*q++='K';*q++=':';q=number(q,game_best_flappy);*q=0;}else{const char *t="CHOI";while(*t)*q++=*t++;*q=0;}break;
+    case SET_GAME_PITCH:if(game_best_pitch){*q++='K';*q++=':';q=number(q,game_best_pitch);*q=0;}else{const char *t="CHOI";while(*t)*q++=*t++;*q=0;}break;
+    case SET_SECRET:{const char *t=extras.secret?"MO":"KHOA";while(*t)*q++=*t++;*q=0;break;}
     case SET_CHAIN:{const char *t=globals.chain_size==0u?"NHO":globals.chain_size==2u?"LON":"VUA";while(*t)*q++=*t++;*q=0;break;}
     default:*q=0;
     }
@@ -769,14 +784,15 @@ static uint16_t part_color(const char *name,unsigned index)
 static void render_stage2b(const char *message)
 {
     static const char *const labels[]={"INPUT GAIN","OUTPUT LEVEL","OUTPUT MODE","CAB OVERRIDE","BRIGHTNESS","HOME SCREEN","FOOTSWITCH HOLD","VERSION","RESET SETTINGS","FACTORY RESET","GLOBAL BASS","GLOBAL MIDDLE","GLOBAL TREBLE","TAP NOTE","TEMPO LIGHT","TAP TEMPO","TAP TARGET","BACK","FOOTSWITCH","FIRMWARE","DIRECT MONITORING","BLUETOOTH","LED ON","LED OFF","SIGNAL CHAIN","LIST","USB RECORDING","INSTRUMENT","SETLIST LOOP"};
-    static const char *const menus[]={"AM THANH","HIEN THI","HE THONG","EQ CHUNG","TAP NHIP","CHAN BAM"};
-    static const char *const titles[SM_MENUS]={"CAI DAT CHUNG","AM THANH","HIEN THI","HE THONG","AM THANH / EQ CHUNG","TAP NHIP","CHAN BAM"};
+    static const char *const menus[]={"AM THANH","HIEN THI","HE THONG","EQ CHUNG","TAP NHIP","CHAN BAM","TIEN ICH"};
+    static const char *const titles[SM_MENUS]={"CAI DAT CHUNG","AM THANH","HIEN THI","HE THONG","AM THANH / EQ CHUNG","TAP NHIP","CHAN BAM","TIEN ICH"};
     unsigned i;char value[24];
     if(view==SETTINGS_VALUE && global_eq_view_render(settings_row,message))return;
     if(view==SETTINGS || view==SETTINGS_VALUE){
         /* three big rows, no hint line; the labels short for the screen (the settings are unchanged) */
         static const char *const shorts[SET_ROWS]={"DAU VAO","DAU RA","CHE DO","TAT CAB","DO SANG","TRANG CHU","GIU CHAN","PHIEN BAN","MAC DINH","XOA HET",
-            "BASS","MIDDLE","TREBLE","NOT NHIP","DEN NHIP","TAP NHIP","MUC TIEU","QUAY LAI","CHAN BAM","FW","MONITOR","BLUETOOTH","DEN BAT","DEN TAT","CHUOI FX","DANH SACH","GHI AM","NHAC CU","LAP BAI","B1 FREQ","B2 FREQ","B3 FREQ","B1 Q","B2 Q","B3 Q","NGUON","LOAI EQ","HINH NEN","SANG NEN","CHE DO DEN","BAT R","BAT G","BAT B","TAT R","TAT G","TAT B"};
+            "BASS","MIDDLE","TREBLE","NOT NHIP","DEN NHIP","TAP NHIP","MUC TIEU","QUAY LAI","CHAN BAM","FW","MONITOR","BLUETOOTH","DEN BAT","DEN TAT","CHUOI FX","DANH SACH","GHI AM","NHAC CU","LAP BAI","B1 FREQ","B2 FREQ","B3 FREQ","B1 Q","B2 Q","B3 Q","NGUON","LOAI EQ","HINH NEN","SANG NEN","CHE DO DEN","BAT R","BAT G","BAT B","TAT R","TAT G","TAT B",
+            "LED FX","TOC DO","LED TUN","AM MAU","TU TAT","MH CHO","AN MAN","LOI CHUC","KHOA NUT","DEM GIO","FLAPPY","DOAN NOT","BI MAT"};
         unsigned count=settings_count(settings_menu),first=settings_pos>=3?settings_pos-2:0;
         (void)labels;
         list_title(titles[settings_menu],message);
@@ -1011,11 +1027,75 @@ static Parameter editor_eq_parameter(const FrostControlEffect *e,unsigned ip)
     }
     return p;
 }
+static unsigned led_colour(unsigned on);
+static void extras_render_game(uint32_t now)
+{
+    static const char *const names[12]={"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
+    char sc[16];char *q;
+    if(game_mode==GAME_FLAPPY){
+        unsigned px=(unsigned)(game_pipe_x<0?0:game_pipe_x);
+        rect(0,0,160,80,COLOR(10,24,52));
+        rect(0,74,160,6,COLOR(40,120,40));
+        if(game_pipe_x<160 && game_pipe_x+14>0){
+            int rx=game_pipe_x<0?0:game_pipe_x,rw=game_pipe_x<0?14+game_pipe_x:14;
+            if(rx+rw>160)rw=160-rx;
+            if(rw>0){
+                if(game_pipe_gap_y>0)rect(rx,0,rw,game_pipe_gap_y,COLOR(48,200,72));
+                if(game_pipe_gap_y+26<74)rect(rx,game_pipe_gap_y+26,rw,74-(game_pipe_gap_y+26),COLOR(48,200,72));
+            }
+        }
+        (void)px;
+        round_fill(25,game_bird_y/16-3,8,7,2,COLOR(255,212,48));
+        q=number(sc,game_score);*q=0;text_bold(155-(int)length(sc)*7,3,sc,INK);
+        if(game_over){
+            rect(20,22,120,38,BG);line(20,22,140,22,LIST_ALERT);line(20,60,140,60,LIST_ALERT);
+            text_center(26,"GAME OVER",LIST_ALERT,1);
+            q=sc;*q++='K';*q++=':';q=number(q,game_best_flappy);*q=0;text_center(39,sc,INK,1);
+            text_center(50,"CHAN:CHOI LAI",MUTED,1);
+        }
+    }else if(game_mode==GAME_PITCH){
+        uint16_t tgt=COLOR(extras_chroma_rgb[game_target_note][0]*255u/32u,
+                           extras_chroma_rgb[game_target_note][1]*255u/32u,
+                           extras_chroma_rgb[game_target_note][2]*255u/32u);
+        unsigned flash=game_hit_ms && (uint32_t)(now-game_hit_ms)<400u;
+        rect(0,0,160,80,flash?COLOR(12,64,20):BG);
+        text(4,3,"DOAN NOT",MUTED);
+        q=number(sc,game_score);*q=0;text_bold(155-(int)length(sc)*7,3,sc,INK);
+        text_heavy_center(20,names[game_target_note],tgt,4);
+        if(tuner_client.have){
+            int cls=((tuner_client.note%12)+12)%12;
+            text_bold(6,58,names[cls],cls==(int)game_target_note?COLOR(72,216,120):INK);
+        }
+        text(58,66,"BAM DE THOAT",MUTED);
+    }
+}
 static void render(void)
 {
     const FrostControlEffect *e=frost_control_find(editor.types[selected]);
-    unsigned i;const char *message=editor_message();
+    unsigned i;const char *message=editor_message();uint32_t now=gp5_ms();
+    if(extras.stealth && view!=SETTINGS && view!=SETTINGS_VALUE){
+        rect(0,0,160,80,0u);
+        if(extras_stealth_pulse_ms && (uint32_t)(now-extras_stealth_pulse_ms)<250u)rect(156,2,2,2,COLOR(18,48,68));
+        return;
+    }
+    if(game_mode){extras_render_game(now);return;}
+    if(extras_dimmed && is_home_view(view) && extras.screensaver==SAVER_CLOCK){
+        char t[16];int x,y;unsigned ph=(now/80u);
+        rect(0,0,160,80,0u);extras_format_timer(now,t);
+        x=4+(int)((ph%180u)<90u?(ph%90u):(180u-(ph%180u)));
+        y=6+(int)(((ph/2u)%92u)<46u?((ph/2u)%46u):(92u-((ph/2u)%92u)));
+        text_heavy(x,y,t,extras_rainbow_565(ph*4u),2);
+        return;
+    }
+    if(extras_dimmed && is_home_view(view) && extras.screensaver==SAVER_WALLPAPER){
+        char t[16];
+        if(!globals.wallpaper_on || !wallpaper_draw_bg(framebuffer,globals.wallpaper_bright))rect(0,0,160,80,BG);
+        extras_format_timer(now,t);
+        rect(112,64,46,14,BG);text_bold(116,67,t,INK);
+        return;
+    }
     if(!globals.wallpaper_on || !wallpaper_draw_bg(framebuffer,globals.wallpaper_bright))rect(0,0,160,80,BG);
+    else extras_tint_fb(framebuffer,led_colour(editor.desired_enabled[selected]));
     if(view>=SETTINGS && view<=SETLIST_HOME){render_stage2b(message);return;}
     if(view==CHAIN){
         /* no title bar in any size (2026-12-05): the blocks fill the screen; the preset (or the setlist) is the LIST
@@ -1197,7 +1277,7 @@ void fw_init(void)
 #ifdef FROST_LINE_TEST
     frost_line_control_init(&line_control);
 #endif
-    globals_load();preset_led_load();wallpaper_invalidate();globals_apply_direct_monitor();globals_apply_bluetooth();setlist_init();global_client_init(&global_client,gp5_ms());globals_apply_backlight();
+    globals_load();preset_led_load();extras_load();wallpaper_invalidate();globals_apply_direct_monitor();globals_apply_bluetooth();setlist_init();global_client_init(&global_client,gp5_ms());globals_apply_backlight();
     settings_menu=settings_pos=0;settings_row=settings_dirty=settings_confirm=para_down=para_long=last_preset_dirty=boot_load_done=0;current_preset=globals.last_preset;
     ab_preset=globals.ab_preset;ctl_mask=recall_ctl_mask=ctl_pending=0;{unsigned i;for(i=0;i<FROST_SLOT_COUNT;++i)ctl_types[i]=FROST_EMPTY;}
 #if FROST_SLOT_COUNT>6u
@@ -1272,22 +1352,29 @@ static unsigned loop_light(uint32_t now)
 }
 unsigned fw_active(void)
 {
-    unsigned on=editor.desired_enabled[selected],slot=tap_mode?tap_slot:selected,beat;uint32_t now;
-    if(loop_state){now=gp5_ms();if((uint32_t)(now-loop_state_ms)<FROST_LOOP_KEEP_MS)return loop_light(now);loop_state=0;}
+    unsigned on=editor.desired_enabled[selected],slot=tap_mode?tap_slot:selected,beat,base;uint32_t now=gp5_ms();
+    if(loop_state){if((uint32_t)(now-loop_state_ms)<FROST_LOOP_KEEP_MS)return loop_light(now);loop_state=0;}
+    if(view==TUNER || game_mode==GAME_PITCH)
+        return extras_led_apply(extras_tuner_led(tuner_client.have,tuner_client.note,tuner_client.cents,led_colour(on)),now,0u);
     if(globals.footswitch_ctl==FOOT_AB && view==CHAIN && !tap_mode)   /* A/B: LED ON on the lower preset of the pair (A), LED OFF on B or with no pair yet */
-        return led_colour(ab_preset<FROST_PRESETS && current_preset<ab_preset);
-    if(editor.types[selected]==FROST_EMPTY && !tap_mode && view!=SETTINGS_VALUE && !(globals.footswitch_ctl==FOOT_CTL && view==CHAIN))
-        return GP5_LED(0,0,0);                                          /* an empty block: no light */
-    if(foot_mode()>=3u)on=on && foot_parameter(selected,editor.types[selected],hold_index(editor.types[selected]))==1;   /* HOLD LATCH/MOMENT: lit while held */
-    if(globals.footswitch_ctl==FOOT_CTL && view==CHAIN){unsigned i;on=0;   /* STOMP always switches the selected block */
-        for(i=0;i<FROST_SLOT_COUNT;++i)if((ctl_mask&(1u<<i)) && editor.types[i]!=FROST_EMPTY && editor.desired_enabled[i])on=1;return led_colour(on);}
-    if(!tap_tempo_on())return led_colour(on);                          /* 32u: TAP TEMPO OFF = the usual light */
-    if(!globals.tempo_light || !(tap_mode || (on && (view==CHAIN || view==STOMP))))return tap_mode?FROST_LED_BLUE:led_colour(on);
-    beat=tap_mode && !tap_count?0u:tap_flash_beat(slot);
-    if(!beat)return tap_mode?FROST_LED_BLUE:led_colour(on);
-    now=gp5_ms();
-    if((uint32_t)(now-tap_phase[slot])%beat<FROST_TAP_FLASH_MS)return FROST_LED_YELLOW;
-    return tap_mode?FROST_LED_BLUE:led_colour(on);
+        base=led_colour(ab_preset<FROST_PRESETS && current_preset<ab_preset);
+    else if(editor.types[selected]==FROST_EMPTY && !tap_mode && view!=SETTINGS_VALUE && !(globals.footswitch_ctl==FOOT_CTL && view==CHAIN))
+        base=GP5_LED(0,0,0);                                          /* an empty block: no light */
+    else {
+        if(foot_mode()>=3u)on=on && foot_parameter(selected,editor.types[selected],hold_index(editor.types[selected]))==1;   /* HOLD LATCH/MOMENT: lit while held */
+        if(globals.footswitch_ctl==FOOT_CTL && view==CHAIN){unsigned i;on=0;   /* STOMP always switches the selected block */
+            for(i=0;i<FROST_SLOT_COUNT;++i)if((ctl_mask&(1u<<i)) && editor.types[i]!=FROST_EMPTY && editor.desired_enabled[i])on=1;
+            base=led_colour(on);}
+        else if(!tap_tempo_on())base=led_colour(on);                          /* 32u: TAP TEMPO OFF = the usual light */
+        else if(!globals.tempo_light || !(tap_mode || (on && (view==CHAIN || view==STOMP))))base=tap_mode?FROST_LED_BLUE:led_colour(on);
+        else {
+            beat=tap_mode && !tap_count?0u:tap_flash_beat(slot);
+            if(!beat)base=tap_mode?FROST_LED_BLUE:led_colour(on);
+            else if((uint32_t)(now-tap_phase[slot])%beat<FROST_TAP_FLASH_MS)base=FROST_LED_YELLOW;
+            else base=tap_mode?FROST_LED_BLUE:led_colour(on);
+        }
+    }
+    return extras_led_apply(base,now,tap_flash_beat(slot));
 }
 int fw_take(uint32_t *id,uint32_t *value){(void)id;(void)value;return 0;}
 void fw_retry(uint32_t id){(void)id;}
@@ -1313,6 +1400,7 @@ static void fw_recall_finish(void)
         for(i=0;i<FROST_SLOT_COUNT;++i)ir_file_client.types[i]=editor.types[i];   /* keep the restored cabs */
     }else {
         if(old_left_out || old_was_fcm){popup_kind=5;popup_until=gp5_ms()+FROST_POPUP_MS;++generation;}
+        extras_preset_pulse(gp5_ms());
         changed=0;ab_note(recall_previous);ctl_mask=recall_ctl_mask;for(i=0;i<FROST_SLOT_COUNT;++i)ctl_types[i]=editor.types[i];}
     recall_pending=0;
     ctl_sync();
@@ -1371,6 +1459,7 @@ static void save_service(uint32_t now)
     }
     if(save_held==255u)globals_service(now);
     if(save_held==255u && !globals_due)preset_led_service(now);
+    if(save_held==255u && !globals_due && !preset_led_due)extras_service(now);
 #ifdef FROST_BT_OWN
     bt_classic_service(now);
     if(save_held==255u && !globals_due)bt_keys_service(now);
@@ -1552,9 +1641,9 @@ unsigned fw_editor_request(uint8_t *p)
         }
     }
     /* The tuner first (while open, or until the DSP has stopped it). */
-    if(!saving && !old && !global_client.state && (view==TUNER || tuner_client.dsp_active || !tuner_client.known) &&
+    if(!saving && !old && !global_client.state && (view==TUNER || game_mode==GAME_PITCH || tuner_client.dsp_active || !tuner_client.known) &&
        tuner_client_due(&tuner_client,gp5_ms())){
-        tuner_client.want=view==TUNER;
+        tuner_client.want=(view==TUNER || game_mode==GAME_PITCH);
         n=tuner_client_next(&tuner_client,&editor,p,gp5_ms());
         if(n){tuner_client.awaiting=1;return n;}
     }
@@ -1670,6 +1759,46 @@ static unsigned custom_ui_host(const uint8_t *request,unsigned bytes,uint8_t *re
     if(sub==6u && bytes==3u){
         wallpaper_invalidate();++files_epoch;++generation;
         reply[2]=1u;reply[3]=(uint8_t)(wallpaper_valid()!=0);return 4u;
+    }
+    if(sub==7u && bytes==3u){
+        unsigned i;
+        if(max<37u)return 0;
+        reply[2]=1u;
+        reply[3]=extras.led_fx;reply[4]=extras.led_fx_speed;reply[5]=extras.tuner_led_mode;
+        reply[6]=extras.wp_tint;reply[7]=extras.auto_dim_idx;reply[8]=extras.screensaver;
+        reply[9]=extras.stealth;reply[10]=extras.daily_mood;reply[11]=extras.stage_lock;reply[12]=extras.secret;
+        for(i=0;i<FROST_EXT_MSG;++i)reply[13u+i]=(uint8_t)extras.boot_msg[i];
+        return 37u;
+    }
+    if(sub==8u && bytes==13u){
+        uint32_t now=gp5_ms();
+        if(request[3]>=LED_FX_COUNT || request[4]<1u || request[4]>10u || request[5]>=TUNER_LED_COUNT ||
+           request[6]>1u || request[7]>=5u || request[8]>=SAVER_COUNT || request[9]>1u ||
+           request[10]>1u || request[11]>1u || request[12]>1u)return 3u;
+        extras.led_fx=request[3];extras.led_fx_speed=request[4];extras.tuner_led_mode=request[5];
+        extras.wp_tint=request[6];extras.auto_dim_idx=request[7];extras.screensaver=request[8];
+        extras.stealth=request[9];extras.daily_mood=request[10];extras.stage_lock=request[11];
+        if(request[12])extras.secret=1u;
+        if(!extras.stealth && !extras_dimmed)globals_apply_backlight();
+        else if(extras.stealth && view!=SETTINGS && view!=SETTINGS_VALUE)gp5_backlight_duty(0u);
+        extras_mark_dirty(now);++generation;reply[2]=1u;return 3u;
+    }
+    if(sub==9u && bytes>=3u && bytes<=3u+FROST_EXT_MSG){
+        unsigned i,n=bytes-3u;char tmp[FROST_EXT_MSG+1u];
+        for(i=0;i<n;++i)tmp[i]=(char)request[3u+i];
+        tmp[n]=0;
+        extras_clean_msg(extras.boot_msg,tmp,FROST_EXT_MSG);
+        extras_mark_dirty(gp5_ms());++generation;reply[2]=1u;return 3u;
+    }
+    if(sub==10u && bytes==3u){
+        uint32_t sec=(uint32_t)(gp5_ms()-extras_timer_start_ms)/1000u;
+        if(max<12u)return 0;
+        reply[2]=1u;
+        frost_wire_put32(reply+3u,sec);
+        reply[7]=(uint8_t)(game_best_flappy&0xffu);reply[8]=(uint8_t)(game_best_flappy>>8);
+        reply[9]=(uint8_t)(game_best_pitch&0xffu);reply[10]=(uint8_t)(game_best_pitch>>8);
+        reply[11]=extras.secret;
+        return 12u;
     }
     return 3u;
 }
@@ -1849,12 +1978,25 @@ static void foot_back(void)
     default:view=home_view();break;                        /* PARAMETERS */
     }
 }
+static int extras_wake(uint32_t now)
+{
+    if(!extras_dimmed)return 0;
+    extras_dimmed=0;last_input_ms=now;
+    if(!extras.stealth)globals_apply_backlight();
+    ++generation;return 1;
+}
 static void foot_press(uint32_t now)
 {
     unsigned mode,held;
 #ifdef FROST_BOOT_SPLASH
     if(!boot_complete)return;
 #endif
+    if(game_mode){
+        if(game_mode==GAME_FLAPPY)extras_game_flap(now);
+        else{game_mode=GAME_NONE;tuner_client.want=0;}
+        ++generation;return;
+    }
+    if(extras_wake(now))return;
     if((preset_client.state && view!=TUNER) || capture_client.state || (ir_file_client.state && view!=PRESET_HOME))return;
     last_input_ms=now;
     if(view==TUNER){view=tuner_home;tuner_client.want=0;if(tuner_ref_dirty && globals_save(now))tuner_ref_dirty=0;++generation;return;}
@@ -2011,6 +2153,15 @@ static void settings_press(void)
         unsigned entry=settings_entry();
         if(entry>=SE_AUDIO)settings_select(settings_submenu(entry),0);
         else if(settings_row==SET_BACK)settings_up();
+        else if(settings_row==SET_TIMER){extras_timer_start_ms=gp5_ms();}
+        else if(settings_row==SET_GAME_FLAPPY){extras_game_start(GAME_FLAPPY,gp5_ms());}
+        else if(settings_row==SET_GAME_PITCH){extras_game_start(GAME_PITCH,gp5_ms());tuner_client.want=1;tuner_client.have=0;}
+        else if(settings_row==SET_SECRET){
+            uint32_t now=gp5_ms();
+            if((uint32_t)(now-extras_secret_ms)>3000u)extras_secret_taps=0;
+            extras_secret_ms=now;
+            if(++extras_secret_taps>=5u){extras.secret=1u;extras_mark_dirty(now);extras_preset_pulse(now);}
+        }
         else if(settings_row==SET_VERSION || settings_row==SET_FIRMWARE){}
         else if(settings_row==SET_RESET || settings_row==SET_FACTORY){view=SETTINGS_CONFIRM;settings_confirm=0;factory_stage=0;}
         else view=SETTINGS_VALUE;
@@ -2018,13 +2169,13 @@ static void settings_press(void)
     else {                                     /* SETTINGS_CONFIRM: choice 0 = CANCEL */
         if(!settings_confirm){view=SETTINGS;return;}
         if(settings_row==SET_FACTORY && !factory_stage){factory_stage=1;settings_confirm=0;return;}   /* asks twice */
-        if(settings_row==SET_FACTORY){globals_factory_erase();preset_led_clear_all();wallpaper_invalidate();current_preset=255;
+        if(settings_row==SET_FACTORY){globals_factory_erase();preset_led_clear_all();extras_clear_all();wallpaper_invalidate();current_preset=255;
             save_held=save_writing=255;
 #ifdef FROST_FACTORY_PRESETS
             factory_store_init();boot_load_done=0;
 #endif
         }
-        else {unsigned keep=globals.last_preset,factory=globals.factory_state;globals_defaults(&globals);globals.last_preset=keep;globals.factory_state=factory;}
+        else {unsigned keep=globals.last_preset,factory=globals.factory_state;globals_defaults(&globals);globals.last_preset=keep;globals.factory_state=factory;extras_clear_all();}
         globals_apply_backlight();globals_apply_direct_monitor();globals_apply_bluetooth();settings_dirty=1;(void)globals_save(gp5_ms());settings_dirty=0;
         view=SETTINGS;settings_confirm=0;factory_stage=0;
     }
@@ -2077,6 +2228,15 @@ static void settings_turn(int d)
     case SET_LED_OFF_R:{int v=(int)globals.led_off_rgb[0]+d;globals.led_off_rgb[0]=(uint8_t)(v<0?0:v>32?32:v);globals.led_custom_flags|=2u;break;}
     case SET_LED_OFF_G:{int v=(int)globals.led_off_rgb[1]+d;globals.led_off_rgb[1]=(uint8_t)(v<0?0:v>32?32:v);globals.led_custom_flags|=2u;break;}
     case SET_LED_OFF_B:{int v=(int)globals.led_off_rgb[2]+d;globals.led_off_rgb[2]=(uint8_t)(v<0?0:v>32?32:v);globals.led_custom_flags|=2u;break;}
+    case SET_LED_FX:extras.led_fx=(uint8_t)(((int)extras.led_fx+d%(int)LED_FX_COUNT+(int)LED_FX_COUNT)%(int)LED_FX_COUNT);extras_mark_dirty(gp5_ms());return;
+    case SET_LED_FX_SPEED:{int v=(int)extras.led_fx_speed+d;extras.led_fx_speed=(uint8_t)(v<1?1:v>10?10:v);extras_mark_dirty(gp5_ms());return;}
+    case SET_TUNER_LED:extras.tuner_led_mode=(uint8_t)(((int)extras.tuner_led_mode+d%(int)TUNER_LED_COUNT+(int)TUNER_LED_COUNT)%(int)TUNER_LED_COUNT);extras_mark_dirty(gp5_ms());return;
+    case SET_WP_TINT:if(d%2){extras.wp_tint^=1u;extras_mark_dirty(gp5_ms());}return;
+    case SET_AUTO_DIM:extras.auto_dim_idx=(uint8_t)(((int)extras.auto_dim_idx+d%5+5)%5);extras_mark_dirty(gp5_ms());return;
+    case SET_SCREENSAVER:extras.screensaver=(uint8_t)(((int)extras.screensaver+d%(int)SAVER_COUNT+(int)SAVER_COUNT)%(int)SAVER_COUNT);extras_mark_dirty(gp5_ms());return;
+    case SET_STEALTH:if(d%2){extras.stealth^=1u;extras_mark_dirty(gp5_ms());}return;
+    case SET_DAILY_MOOD:if(d%2){extras.daily_mood^=1u;extras_mark_dirty(gp5_ms());}return;
+    case SET_STAGE_LOCK:if(d%2){extras.stage_lock^=1u;extras_mark_dirty(gp5_ms());}return;
     case SET_CHAIN:globals.chain_size=(unsigned)(((int)globals.chain_size+d%3+3)%3);break;
     default:return;
     }
@@ -2100,6 +2260,7 @@ void fw_para_release(void)
     if(!para_down)return;
     para_down=0;
     if(para_long || !is_home_view(view)){para_long=0;return;}
+    if(extras.stage_lock)return;   /* short press blocked; long press still opens Settings */
     if(view==PRESET_HOME){chain_head=0;presets_from_home=1;view=PRESETS;preset_choice=current_preset<FROST_PRESETS?current_preset:0u;}   /* the preset list */
     else if(view==SETLIST_HOME){if(!setlist_start_pick())home_turn(1);}        /* the picked song, else the chain from block 1 */
     else if((view==CHAIN || view==STOMP) && chain_head){   /* the title bar / STOMP's preset screen: the preset list */
@@ -2165,6 +2326,12 @@ void fw_para_push(void)
     if(!boot_complete)return;
 #endif
     uint32_t now=gp5_ms();if(now-last_para<35u)return;last_para=now;last_input_ms=now;
+    if(game_mode){
+        if(game_mode==GAME_FLAPPY && game_over)extras_game_start(GAME_FLAPPY,now);
+        else{game_mode=GAME_NONE;tuner_client.want=0;}
+        ++generation;return;
+    }
+    if(extras_wake(now))return;
     if(popup_kind){popup_kind=0;++generation;return;}   /* a press closes CHAIN TOO BIG / DSP LIMIT too */
     if(ir_file_client.state || preset_client.state || capture_client.state)return;
     if(view==TUNER){tuner_ref_unlocked=!tuner_ref_unlocked;++generation;return;}
@@ -2276,6 +2443,9 @@ void fw_para_turn(int detents)
 #endif
     if(!detents)return;
     last_input_ms=gp5_ms();
+    if(game_mode)return;
+    if(extras_wake(last_input_ms))return;
+    if(extras.stage_lock && is_home_view(view))return;
     /* 2026-12-08: a turn closes the CHAIN TOO BIG / DSP LIMIT screen and does nothing else (it used to
      * reach the value under it, which the DSP refused again, so the screen kept coming back). */
     if(popup_kind){popup_kind=0;++generation;return;}
@@ -2340,7 +2510,7 @@ int fw_draw(unsigned knob,int force)
         if(boot_band<80){gp5_blit(0,boot_band,160,8,frost_boot_pixels+boot_band*160);boot_band+=8;return 1;}
         if(!boot_waiting){boot_mark=gp5_ms();boot_waiting=1;}
         if(gp5_ms()-boot_mark<1500u)return 1;
-        boot_complete=1;force=1;
+        boot_complete=1;extras_boot_ms=gp5_ms();force=1;
     }
 #endif
     {
@@ -2393,12 +2563,36 @@ int fw_draw(unsigned knob,int force)
         /* A new block starts off; the NAM and the cabinet of the starting chain are switched on once they are there. */
         if(boot_nam_on && editor.types[0]==FROST_NAM && editor_editable(&editor) && editor_queue_enable(&editor,0,1u) && editor_queue_enable(&editor,1,1u)){boot_nam_on=0;changed=1;++generation;}
         last_preset_service(now);
+        if(!extras_boot_shown && (uint32_t)(now-extras_boot_ms)>=2500u){extras_boot_shown=1;if(is_home_view(view))++generation;}
+        {
+            unsigned dim_s=extras_dim_secs[extras.auto_dim_idx];
+            if(extras.stealth && view!=SETTINGS && view!=SETTINGS_VALUE)gp5_backlight_duty(0u);
+            else if(extras.stealth)globals_apply_backlight();
+            else if(dim_s && !game_mode && is_home_view(view) && (uint32_t)(now-last_input_ms)>=dim_s*1000u){
+                static uint32_t saver_ms;
+                if(!extras_dimmed){extras_dimmed=1;gp5_backlight_duty(15u);saver_ms=now;++generation;}
+                else if(extras.screensaver==SAVER_CLOCK && (uint32_t)(now-saver_ms)>=80u){saver_ms=now;++generation;}
+                else if(extras.screensaver==SAVER_WALLPAPER && (uint32_t)(now-saver_ms)>=1000u){saver_ms=now;++generation;}
+            }else if(extras_dimmed){extras_dimmed=0;globals_apply_backlight();++generation;}
+        }
+        if(extras_game_tick(now,tuner_client.have,tuner_client.note,tuner_client.cents))++generation;
+        if(view==SETTINGS && settings_row==SET_TIMER){static uint32_t t_ms;if((uint32_t)(now-t_ms)>=1000u){t_ms=now;++generation;}}
     }
 #ifdef FROST_DSP_USAGE
     if(frost_dsp_usage_tick(&dsp_usage,gp5_ms()))dsp_usage_dirty=1;
 #endif
     popup_tick(gp5_ms());
-    if(force || draw_generation!=generation){render();render_popup();draw_generation=generation;band=0;
+    if(force || draw_generation!=generation){
+        render();
+        if(!(extras.stealth && view!=SETTINGS && view!=SETTINGS_VALUE) && !game_mode && !extras_dimmed && !extras_boot_shown && is_home_view(view)){
+            const char *msg=extras.boot_msg[0]?extras.boot_msg:(extras.daily_mood?extras_moods[extras_mood_idx]:0);
+            if(msg && msg[0]){
+                rect(0,66,160,14,BG);line(0,66,160,66,FOCUS);
+                text_center(70,msg,INK,1);
+            }
+        }
+        if(!(extras.stealth && view!=SETTINGS && view!=SETTINGS_VALUE) && !game_mode)render_popup();
+        draw_generation=generation;band=0;
         if(force || view!=band_view){band_view=view;band_full=1u;}   /* a new page: every band */
 #ifdef FROST_DSP_USAGE
         dsp_usage_dirty=0;dsp_usage_band=16;

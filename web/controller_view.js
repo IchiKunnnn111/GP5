@@ -83,7 +83,7 @@ export class ControllerView {
     this.gate = new PairGate({ send: m => this.bridgeOut()?.send(m), toggle: () => this.hooks.loop?.toggle() });
     this.picks = 0; this.writes = 0;                             // footswitches chosen and setups written: the tutorial watches them
     this.led = null; this.ledReading = false; this.glowNote = '';   // the GP-5 footswitch light, as read from the pedal
-    this.customUi = null; this.wpPixels = null; this.wpImage = null; this.wpLabel = 'custom'; this.wpBusy = false;
+    this.customUi = null; this.extras = null; this.stats = null; this.wpPixels = null; this.wpImage = null; this.wpLabel = 'custom'; this.wpBusy = false;
     this.build(); this.render(); this.glowStatus();
     loadCatalog().then(c => { this.catalog = c; this.render(); }).catch(() => {});
   }
@@ -145,6 +145,29 @@ export class ControllerView {
             </div>
           </div>
         </div>
+        <div class="ctlwp ctlext" data-role="extras">
+          <span class="ctlglowtitle">GP-5 Extras</span>
+          <div class="ctlwp-line">
+            <label class="ctlglowlabel">LED FX <select data-role="exfx"><option value="0">Static</option><option value="1">Breathe</option><option value="2">Rainbow</option><option value="3">Strobe</option><option value="4">Party</option></select></label>
+            <label class="ctlglowlabel">Speed <span data-role="exspdval">5</span> <input type="range" min="1" max="10" step="1" value="5" data-role="exspd"></label>
+            <label class="ctlglowlabel">Tuner LED <select data-role="extuner"><option value="0">Off</option><option value="1">Tuning</option><option value="2">Note color</option></select></label>
+          </div>
+          <div class="ctlwp-line">
+            <label class="ctlglowlabel">Auto-dim <select data-role="exdim"><option value="0">Off</option><option value="1">30s</option><option value="2">1m</option><option value="3">2m</option><option value="4">5m</option></select></label>
+            <label class="ctlglowlabel">Screensaver <select data-role="exsaver"><option value="0">Dim</option><option value="1">Wallpaper</option><option value="2">Clock</option></select></label>
+          </div>
+          <div class="ctlwp-line">
+            <label class="ctlcheck"><input type="checkbox" data-role="extint"> Wallpaper tint</label>
+            <label class="ctlcheck"><input type="checkbox" data-role="exstealth"> Stealth stage</label>
+            <label class="ctlcheck"><input type="checkbox" data-role="exmood" checked> Daily quote</label>
+            <label class="ctlcheck"><input type="checkbox" data-role="exlock"> Stage lock</label>
+          </div>
+          <div class="ctlwp-line">
+            <input type="text" maxlength="24" placeholder="Boot message (max 24 chars)" data-role="exmsg" class="ctlext-msg">
+            <button class="btn ghost small" type="button" data-role="exmsgsave" disabled>Save message</button>
+          </div>
+          <span class="ctlglownote" data-role="exnote" aria-live="polite"></span>
+        </div>
         <p class="ctlhelp"><span>To set it up: plug the Chocolate Plus into this computer by USB with its switch on U, choose Find controller, set each footswitch and choose Write to controller.</span> <span>On stage: the setup stays in the controller. Plug its USB HOST port into the GP-5 and put its switch on H.</span> <span>Close the maker's editor (CubeSuite) while this page talks to the controller.</span></p>
       </div>
       <fieldset class="ctlpanel" data-role="panel"><legend data-role="legend"></legend>
@@ -191,6 +214,10 @@ export class ControllerView {
     this.q('wpupload').onclick = () => this.uploadWallpaperNow();
     this.q('wpdownload').onclick = () => this.downloadWallpaperBin();
     this.q('wpclear').onclick = () => this.clearWallpaperNow();
+    for (const role of ['exfx', 'extuner', 'exdim', 'exsaver', 'extint', 'exstealth', 'exmood', 'exlock']) this.q(role).onchange = () => this.saveExtras();
+    this.q('exspd').oninput = e => { this.q('exspdval').textContent = e.target.value; };
+    this.q('exspd').onchange = () => this.saveExtras();
+    this.q('exmsgsave').onclick = () => this.saveBootMsg();
     this.q('tour').onclick = () => this.startTour();
     this.q('find').onclick = () => this.find();
     this.q('demo').onclick = () => this.startDemo();
@@ -461,7 +488,7 @@ export class ControllerView {
 
   // ---- the GP-5 footswitch light + custom RGB + wallpaper ----
   async glowStatus() {
-    if (!this.hooks.gp5Out?.()) { this.led = null; this.customUi = null; this.glowNote = ''; this.renderGlow(); return; }
+    if (!this.hooks.gp5Out?.()) { this.led = null; this.customUi = null; this.extras = null; this.stats = null; this.glowNote = ''; this.renderGlow(); return; }
     if (this.ledReading) { this.renderGlow(); return; }
     if (!this.led && this.hooks.ledColours) {
       this.ledReading = true; this.renderGlow();
@@ -480,7 +507,47 @@ export class ControllerView {
         this.q('wpbval').textContent = (this.customUi.wpBright || 50) + '%';
       }
     }
+    if (!this.extras && this.hooks.customUi?.getExtras) {
+      try { this.extras = await this.hooks.customUi.getExtras(); } catch { this.extras = null; }
+      try { this.stats = await this.hooks.customUi.getStats?.(); } catch { this.stats = null; }
+      if (this.extras) {
+        this.q('exfx').value = String(this.extras.ledFx);
+        this.q('exspd').value = String(this.extras.ledFxSpeed);
+        this.q('exspdval').textContent = String(this.extras.ledFxSpeed);
+        this.q('extuner').value = String(this.extras.tunerLed);
+        this.q('exdim').value = String(this.extras.autoDim);
+        this.q('exsaver').value = String(this.extras.screensaver);
+        this.q('extint').checked = !!this.extras.wpTint;
+        this.q('exstealth').checked = !!this.extras.stealth;
+        this.q('exmood').checked = !!this.extras.dailyMood;
+        this.q('exlock').checked = !!this.extras.stageLock;
+        this.q('exmsg').value = this.extras.bootMsg || '';
+      }
+    }
     this.renderGlow();
+  }
+  async saveExtras() {
+    if (!this.hooks.customUi?.setExtras || !this.gp5()) return;
+    const ex = {
+      ledFx: Number(this.q('exfx').value) || 0,
+      ledFxSpeed: Number(this.q('exspd').value) || 5,
+      tunerLed: Number(this.q('extuner').value) || 0,
+      wpTint: this.q('extint').checked ? 1 : 0,
+      autoDim: Number(this.q('exdim').value) || 0,
+      screensaver: Number(this.q('exsaver').value) || 0,
+      stealth: this.q('exstealth').checked ? 1 : 0,
+      dailyMood: this.q('exmood').checked ? 1 : 0,
+      stageLock: this.q('exlock').checked ? 1 : 0,
+      secret: this.extras?.secret ? 1 : 0,
+    };
+    this.extras = { ...this.extras, ...ex };
+    try { await this.hooks.customUi.setExtras(ex); this.q('exnote').textContent = 'Extras saved to GP-5.'; }
+    catch (e) { this.q('exnote').textContent = e?.message || 'Failed to save extras.'; }
+  }
+  async saveBootMsg() {
+    if (!this.hooks.customUi?.setBootMsg || !this.gp5()) return;
+    try { await this.hooks.customUi.setBootMsg(this.q('exmsg').value); this.q('exnote').textContent = 'Boot message saved!'; }
+    catch (e) { this.q('exnote').textContent = e?.message || 'Failed to save boot message.'; }
   }
   setGlow(key, v) {
     const out = this.gp5(); if (!out) return;
@@ -587,6 +654,15 @@ export class ControllerView {
     this.q('wpupload').disabled = !hasCustom || !this.wpPixels || this.wpBusy;
     this.q('wpdownload').disabled = !this.wpPixels;
     this.q('wpclear').disabled = !hasCustom || this.wpBusy;
+    const hasEx = hasCustom && !!this.extras;
+    for (const role of ['exfx', 'exspd', 'extuner', 'exdim', 'exsaver', 'extint', 'exstealth', 'exmood', 'exlock', 'exmsg', 'exmsgsave']) this.q(role).disabled = !hasEx;
+    if (!hasCustom) this.q('exnote').textContent = 'Connect the GP-5 to configure extras.';
+    else if (!this.extras) this.q('exnote').textContent = 'Update firmware to use extras.';
+    else if (this.stats) {
+      const m = Math.floor(this.stats.timerSec / 60), s = this.stats.timerSec % 60;
+      const t = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      this.q('exnote').textContent = `Timer ${t} · Flappy best: ${this.stats.bestFlappy} · Pitch best: ${this.stats.bestPitch}` + (this.stats.secret ? ' · Secret unlocked' : '');
+    }
     this.q('glownote').textContent = !out ? 'Connect the GP-5 (Connect GP-5) to change its footswitch light.'
       : this.ledReading ? 'Reading the GP-5…' : this.glowNote || 'Pick a preset swatch, any RGB color, or per-preset LED override.';
   }
