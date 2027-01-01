@@ -27,7 +27,7 @@ int main(int c,char **v){(void)c;FILE *h=fopen(v[1],"rb");ts_capn=(unsigned)frea
  slot(0);ge_press();settle();snap("nam-block");
  {const FrostControlEffect *e=frost_control_find(FROST_NAM);unsigned r,p,seen=0,cabs=0;
   for(r=0;r<row_total(e);++r){p=99;if(row_kind(e,r,&p)==ROW_PARAM)seen|=1u<<p;cabs+=row_kind(e,r,&p)==ROW_CAB;}check("the NAM has MODEL, GAIN, LEVEL and the tone, no cab",!ir_cabs[0]&&seen==0x3fu&&!cabs&&row_total(e)==11u);}
- ge_turn(1);snap("nam-model");ge_press();settle();check("model list opens",view==NAM_LIST&&list_total()==56);{char n[24];check("  its first row is no capture",pick_row(0,0,n)==1&&!strcmp(n,"00 NONE"));}snap("nam-models");ge_turn(1);snap("nam-models-1");ge_press();settle();
+ ge_turn(1);snap("nam-model");ge_press();settle();check("model list opens",view==NAM_LIST&&list_total()==54);{char n[24];check("  its first row is no capture",pick_row(0,0,n)==1&&!strcmp(n,"00 NONE"));}snap("nam-models");ge_turn(1);snap("nam-models-1");ge_press();settle();
  check("model 1 chosen",nam_model_wanted==1 && ge_value(0,0)==1);snap("nam-model-1");
  ge_turn(1);snap("nam-gain");ge_turn(1);snap("nam-level");ge_turn(1);snap("nam-bass");
  slot(1);ge_press();settle();ge_turn(1);snap("ir-block");ge_press();settle();check("cab list opens: built in, 42 IR files",view==IR_LIST&&list_total()==44);snap("ir-cabs");

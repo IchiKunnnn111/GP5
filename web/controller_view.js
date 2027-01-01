@@ -4,7 +4,7 @@
 // by its USB HOST port), watch each press light its switch and, while both are on this computer, pass the presses on
 // to the GP-5.
 import { CHOC, SWITCH_MIDI_BYTES, SWITCH_NAMES, SINGLE, ALTERNATE, HOLD, REPEAT, SHORT_LONG, KINDS, QUICK, QUICK_DEFAULTS, quickSetup, recognize, toMessage, setupOfRecord, recordOfSetup, parseRecord, buildRecord, describe, switchFor, recordAddress, recordAddress010, checkMidiPrefix010, pedalValue, usesRawValues, choiceValue, ChocolateLink, SimulatedChocolate, GESTURE_KINDS, gestureRecord, gesturesOf, actionOfQuick, describeAction, PairGate } from './chocolate.js?v=1.21.24';
-import { hexToLed, ledToHex, renderWallpaperPreview, buildWallpaperBin } from './wallpaper.js?v=1.21.24';
+import { hexToLed, ledToHex, rgbaToRgb565BE, renderWallpaperPreview, buildWallpaperBin, BOOTSCREEN } from './wallpaper.js?v=1.21.24';
 import { loadCatalog, formatValue } from './live.js?v=1.21.24';
 import { Tour } from './tour.js?v=1.21.24';
 import { keepName } from './i18n.js?v=1.21.24';
@@ -83,7 +83,7 @@ export class ControllerView {
     this.gate = new PairGate({ send: m => this.bridgeOut()?.send(m), toggle: () => this.hooks.loop?.toggle() });
     this.picks = 0; this.writes = 0;                             // footswitches chosen and setups written: the tutorial watches them
     this.led = null; this.ledReading = false; this.glowNote = '';   // the GP-5 footswitch light, as read from the pedal
-    this.customUi = null; this.extras = null; this.stats = null; this.wpPixels = null; this.wpImage = null; this.wpLabel = 'custom'; this.wpBusy = false;
+    this.customUi = null; this.extras = null; this.stats = null; this.wpPixels = null; this.wpImage = null; this.wpLabel = 'custom'; this.wpBusy = false; this.wpCrop = { zoom: 1, x: 0, y: 0 };
     this.build(); this.render(); this.glowStatus();
     loadCatalog().then(c => { this.catalog = c; this.render(); }).catch(() => {});
   }
@@ -134,11 +134,15 @@ export class ControllerView {
               </div>
               <div class="ctlwp-line">
                 <label class="ctlglowlabel">Brightness <span data-role="wpbval">50%</span> <input type="range" min="10" max="100" step="10" value="50" data-role="wpbright"></label>
+                <label class="ctlglowlabel">Zoom <span data-role="wpzval">1.0×</span> <input type="range" min="1" max="3" step="0.05" value="1" data-role="wpzoom"></label>
+                <button class="btn ghost small" type="button" data-role="wpreset">Reset crop</button>
               </div>
               <div class="ctlwp-line">
                 <button class="btn primary small" type="button" data-role="wpupload" disabled>Upload to GP-5</button>
+                <button class="btn primary small" type="button" data-role="bsupload" disabled>Upload boot screen</button>
                 <button class="btn ghost small" type="button" data-role="wpdownload" disabled>Save .wp56</button>
                 <button class="btn ghost small" type="button" data-role="wpclear" disabled>Clear</button>
+                <button class="btn ghost small" type="button" data-role="bsclear" disabled>Clear boot screen</button>
               </div>
               <progress class="ctlwp-prog" data-role="wpprog" value="0" max="1" hidden></progress>
               <span class="ctlglownote" data-role="wpnote" aria-live="polite"></span>
@@ -229,9 +233,49 @@ export class ControllerView {
     this.q('wpon').onchange = () => this.pushWallpaperPrefs();
     this.q('wpbright').oninput = e => { this.q('wpbval').textContent = e.target.value + '%'; this.redrawWallpaper(); };
     this.q('wpbright').onchange = () => this.pushWallpaperPrefs();
+    this.q('wpzoom').oninput = e => {
+      this.wpCrop.zoom = Number(e.target.value) || 1;
+      this.q('wpzval').textContent = this.wpCrop.zoom.toFixed(1) + '×';
+      this.redrawWallpaper();
+    };
+    this.q('wpreset').onclick = () => {
+      this.wpCrop = { zoom: 1, x: 0, y: 0 };
+      this.q('wpzoom').value = '1';
+      this.q('wpzval').textContent = '1.0×';
+      this.redrawWallpaper();
+    };
+    {
+      const cv = this.q('wpcanvas');
+      let drag = null;
+      cv.title = 'Drag image to crop · scroll to zoom';
+      cv.onpointerdown = e => {
+        if (!this.wpImage) return;
+        cv.setPointerCapture(e.pointerId);
+        drag = { sx: e.clientX, sy: e.clientY, x: this.wpCrop.x, y: this.wpCrop.y };
+      };
+      cv.onpointermove = e => {
+        if (!drag || !this.wpImage) return;
+        const dx = (e.clientX - drag.sx) / 80, dy = (e.clientY - drag.sy) / 40;
+        this.wpCrop.x = Math.max(-1, Math.min(1, drag.x + dx));
+        this.wpCrop.y = Math.max(-1, Math.min(1, drag.y + dy));
+        this.redrawWallpaper();
+      };
+      cv.onpointerup = cv.onpointercancel = () => { drag = null; };
+      cv.onwheel = e => {
+        if (!this.wpImage) return;
+        e.preventDefault();
+        const z = Math.max(1, Math.min(3, this.wpCrop.zoom + (e.deltaY < 0 ? 0.1 : -0.1)));
+        this.wpCrop.zoom = z;
+        this.q('wpzoom').value = String(z.toFixed(2));
+        this.q('wpzval').textContent = z.toFixed(1) + '×';
+        this.redrawWallpaper();
+      };
+    }
     this.q('wpupload').onclick = () => this.uploadWallpaperNow();
+    this.q('bsupload').onclick = () => this.uploadBootScreenNow();
     this.q('wpdownload').onclick = () => this.downloadWallpaperBin();
     this.q('wpclear').onclick = () => this.clearWallpaperNow();
+    this.q('bsclear').onclick = () => this.clearBootScreenNow();
     for (const role of ['exfx', 'extuner', 'exdim', 'exsaver', 'extint', 'exstealth', 'exmood', 'exlock']) this.q(role).onchange = () => this.saveExtras();
     this.q('exspd').oninput = e => { this.q('exspdval').textContent = e.target.value; };
     this.q('exspd').onchange = () => this.saveExtras();
@@ -644,8 +688,11 @@ export class ControllerView {
     img.onload = () => {
       URL.revokeObjectURL(url);
       this.wpImage = img;
+      this.wpCrop = { zoom: 1, x: 0, y: 0 };
+      this.q('wpzoom').value = '1';
+      this.q('wpzval').textContent = '1.0×';
       this.redrawWallpaper();
-      this.q('wpnote').textContent = `Ready: ${file.name} (${img.naturalWidth}×${img.naturalHeight} → 160×80)`;
+      this.q('wpnote').textContent = `Ready: ${file.name} (${img.naturalWidth}×${img.naturalHeight} → 160×80 · drag to crop)`;
       this.renderGlow();
     };
     img.onerror = () => { URL.revokeObjectURL(url); this.q('wpnote').textContent = 'Could not read that image file.'; };
@@ -656,7 +703,7 @@ export class ControllerView {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (this.wpImage) {
-      this.wpPixels = renderWallpaperPreview(this.wpImage, canvas, this.q('wpfit').value);
+      this.wpPixels = renderWallpaperPreview(this.wpImage, canvas, this.q('wpfit').value, this.wpCrop);
     } else if (this.wpBaseData) {
       ctx.putImageData(this.wpBaseData, 0, 0);
     }
@@ -709,13 +756,7 @@ export class ControllerView {
     }
     const base = ctx.getImageData(0, 0, 160, 80);
     this.wpBaseData = base;
-    const data = base.data;
-    const px = new Uint16Array(160 * 80);
-    for (let i = 0; i < 160 * 80; i++) {
-      const r = data[i * 4] >> 3, g = data[i * 4 + 1] >> 2, b = data[i * 4 + 2] >> 3;
-      px[i] = (r << 11) | (g << 5) | b;
-    }
-    this.wpPixels = px;
+    this.wpPixels = rgbaToRgb565BE(base.data);
     this.q('wpnote').textContent = `Theme ready: ${t.name} (160×80)`;
     if (applyToPedal) {
       this.q('onrgb').value = t.ledOn;
@@ -857,6 +898,25 @@ export class ControllerView {
     catch (e) { this.q('wpnote').textContent = 'Clear failed: ' + (e?.message || e); }
     finally { this.wpBusy = false; this.renderGlow(); }
   }
+  async uploadBootScreenNow() {
+    if (!this.wpPixels || !this.hooks.customUi?.uploadBootScreen || this.wpBusy) return;
+    const prog = this.q('wpprog'), note = this.q('wpnote');
+    this.wpBusy = true; prog.hidden = false; prog.value = 0; note.textContent = 'Uploading boot screen to GP-5…';
+    this.renderGlow();
+    try {
+      const bin = buildWallpaperBin(this.wpPixels, this.wpLabel, BOOTSCREEN.MAGIC);
+      await this.hooks.customUi.uploadBootScreen(bin, p => { prog.value = p; });
+      note.textContent = 'Boot screen uploaded! Restart GP-5 to see it.';
+    } catch (e) { note.textContent = 'Upload failed: ' + (e?.message || e); }
+    finally { this.wpBusy = false; prog.hidden = true; this.renderGlow(); }
+  }
+  async clearBootScreenNow() {
+    if (!this.hooks.customUi?.clearBootScreen || this.wpBusy) return;
+    this.wpBusy = true; this.q('wpnote').textContent = 'Clearing boot screen…'; this.renderGlow();
+    try { await this.hooks.customUi.clearBootScreen(); this.q('wpnote').textContent = 'Boot screen cleared (XIN CHAO THAI THANH).'; }
+    catch (e) { this.q('wpnote').textContent = 'Clear failed: ' + (e?.message || e); }
+    finally { this.wpBusy = false; this.renderGlow(); }
+  }
   renderGlow() {
     const out = this.gp5(), hasCustom = !!out && !!this.hooks.customUi;
     const flags = this.customUi?.flags || 0;
@@ -870,8 +930,10 @@ export class ControllerView {
     this.q('offhex').textContent = flags & 2 ? this.q('offrgb').value.toUpperCase() : '';
     this.q('wpon').disabled = !hasCustom; this.q('wpbright').disabled = !hasCustom;
     this.q('wpupload').disabled = !hasCustom || !this.wpPixels || this.wpBusy;
+    this.q('bsupload').disabled = !hasCustom || !this.wpPixels || this.wpBusy;
     this.q('wpdownload').disabled = !this.wpPixels;
     this.q('wpclear').disabled = !hasCustom || this.wpBusy;
+    this.q('bsclear').disabled = !hasCustom || this.wpBusy;
     const hasEx = hasCustom && !!this.extras;
     for (const role of ['exfx', 'exspd', 'extuner', 'exdim', 'exsaver', 'extint', 'exstealth', 'exmood', 'exlock', 'exmsg', 'exmsgsave', 'exreset', 'exrefresh']) this.q(role).disabled = !hasEx;
     if (!hasCustom) this.q('exnote').textContent = 'Connect the GP-5 to configure extras.';

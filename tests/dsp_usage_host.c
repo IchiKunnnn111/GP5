@@ -15,8 +15,8 @@ void gp5_blit(unsigned x,unsigned y,unsigned w,unsigned h,const uint16_t *p)
     for(j=0;j<h;++j)for(i=0;i<w;++i)usage_pixels[(y+j)*160+x+i]=p[j*w+i];
 }
 /* Stored files (flash_files.h): an erased, read-only run A + wallpaper for this fixture. */
-static uint8_t usage_files[33u*4096u],usage_wp[7u*4096u];
-#define FROST_FILE_AT(a) ((const volatile uint8_t *)((a)>=0x138000u && (a)<0x13f000u?usage_wp+((a)-0x138000u):usage_files+((a)-0x13f000u)))
+static uint8_t usage_files[33u*4096u],usage_wp[7u*4096u],usage_bs[8u*4096u];
+#define FROST_FILE_AT(a) ((const volatile uint8_t *)((a)>=0x130000u && (a)<0x138000u?usage_bs+((a)-0x130000u):(a)>=0x138000u && (a)<0x13f000u?usage_wp+((a)-0x138000u):usage_files+((a)-0x13f000u)))
 int gp5_flash_erase(uint32_t a){(void)a;return -1;}
 int gp5_flash_program(uint32_t a,const uint32_t *s,unsigned n){(void)a;(void)s;(void)n;return -1;}
 int gp5_flash_erase_begin(uint32_t a,uint32_t t){(void)a;(void)t;return -1;}
@@ -40,7 +40,7 @@ API unsigned du_tick(uint32_t now){return frost_dsp_usage_tick(&meter,now);}
 API const char *du_text(void){static char text[12];frost_dsp_usage_text(&meter,text);return text;}
 API void du_ui_init(void)
 {
-    {unsigned k;for(k=0;k<sizeof(usage_files);++k)usage_files[k]=0xff;for(k=0;k<sizeof(usage_wp);++k)usage_wp[k]=0xff;}
+    {unsigned k;for(k=0;k<sizeof(usage_files);++k)usage_files[k]=0xff;for(k=0;k<sizeof(usage_wp);++k)usage_wp[k]=0xff;for(k=0;k<sizeof(usage_bs);++k)usage_bs[k]=0xff;}
     usage_now=0;usage_blits=usage_bad_blit=usage_last_y=usage_max_y=0;
     fw_init();editor.ready=1;editor.revision=1;
     {const unsigned types[6]={14,1,22,3,5,8};unsigned i;

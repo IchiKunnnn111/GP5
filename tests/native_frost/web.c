@@ -62,13 +62,13 @@ int main(int c,char **v)
     check("a second NAM is refused",!ask4(0x17,1,FROST_NAM));check("  an IR beside the NAM is not",ask4(0x17,3,FROST_IR));settle();check("  stands right after it, with its cab",ge_type(3)==FROST_IR && ge_order(3)==3 && !ir_cabs[3] && !ir_cabs[0] && editor.enabled[3]);check("  a second IR is",!ask4(0x17,1,FROST_IR));(void)ask4(0x17,3,FROST_EMPTY);settle();
     check("  another effect is not",ask4(0x17,1,FROST_TS));settle();check("the NAM's place takes an IR",ask4(0x17,0,FROST_IR));settle();
     check("  whose files go to 42",ask4(0x1a,0,42) && !ask4(0x1a,0,43) && ask3(0x19,0)==25 && out[4]==42 && !out[7] && !strcmp((char *)out+8,"EMPTY"));settle();
-    check("captures and wallpaper are readable, nothing around them",readable(0x060000,64) && readable(0x137fc0,64) && readable(0x138000,64) && !readable(0x05fff0,16) && readable(0x13eff0,16) && readable(0x13f000,64) && !readable(0x160000,4));
+    check("captures, bootscreen and wallpaper are readable, nothing around them",readable(0x060000,64) && readable(0x12ffc0,64) && readable(0x130000,64) && readable(0x136fc0,64) && !readable(0x137000,64) && readable(0x138000,64) && !readable(0x05fff0,16) && readable(0x13eff0,16) && readable(0x13f000,64) && !readable(0x160000,4));
     ok=!flash(7,0x05f000,0,0) && flash(7,0x138000,0,0) && flash(7,0x13e000,0,0) && !flash(7,0x160000,0,0) && !flash(7,0x170000,0,0) && !flash(7,0x060004,0,0) && !flash(7,0xfffff000u,0,0);
     check("erases outside are refused",ok);
     ok=!flash(8,0x05fffc,capture,8) && !flash(8,0x170000,capture,8) && !flash(8,0x060002,capture,8);check("writes outside are refused",ok);
-    check("a capture is written",put(FROST_STORE_CAPTURE,54,capture,captured,"Last capture"));check("  and unknown until the computer is done",!frost_store_crc(FROST_STORE_CAPTURE,54));
-    check("  then listed",ask(changed,6)==3 && out[2]==1 && frost_store_crc(FROST_STORE_CAPTURE,54) && !strcmp(frost_store_name(FROST_STORE_CAPTURE,54),"Last capture"));
-    {static uint32_t back[1152];check("  and read whole",frost_store_read(FROST_STORE_CAPTURE,54,back)==captured && !memcmp(back,capture,captured));}
+    check("a capture is written",put(FROST_STORE_CAPTURE,52,capture,captured,"Last capture"));check("  and unknown until the computer is done",!frost_store_crc(FROST_STORE_CAPTURE,52));
+    check("  then listed",ask(changed,6)==3 && out[2]==1 && frost_store_crc(FROST_STORE_CAPTURE,52) && !strcmp(frost_store_name(FROST_STORE_CAPTURE,52),"Last capture"));
+    {static uint32_t back[1152];check("  and read whole",frost_store_read(FROST_STORE_CAPTURE,52,back)==captured && !memcmp(back,capture,captured));}
     {   /* its place in a saved preset, as web/store.js reads and writes it */
         uint32_t p;unsigned k;for(i=0;i<11;++i)store_save_label[i]="WEB PRESET"[i];(void)ask4(0x17,1,FROST_NAM);settle();(void)fw_flash_save(20);settle();p=store_preset(20);
         k=p?files_word(p+32+44*9):0;check("a preset keeps the IR's cab as its number, the NAM's as none",p && FROST_FILE_AT(p)[2]==4 && FROST_FILE_AT(p)[32]==FROST_IR && FROST_FILE_AT(p)[76]==FROST_NAM && (k&0xffffu)==0u && k>>16==41u);
@@ -79,7 +79,7 @@ int main(int c,char **v)
     memset(web_store+0x2000,0x5a,4096);web_store[sizeof web_store-1]=0;for(ok=i=0;i<sizeof web_store;i+=4096u)ok+=!flash_sector_blank(0x060000u+i);
     for(i=0;i<33u;++i)ok+=!store_sector_blank(i);
     memset(web_nothing,0,sizeof web_nothing);fp_erases=fp_silent=fp_silent_most=0;globals_factory_erase();
-    check("a factory reset forgets the captures",!frost_store_crc(FROST_STORE_CAPTURE,1) && !frost_store_crc(FROST_STORE_CAPTURE,54));
+    check("a factory reset forgets the captures",!frost_store_crc(FROST_STORE_CAPTURE,1) && !frost_store_crc(FROST_STORE_CAPTURE,52));
     for(i=0;i<sizeof web_store && web_store[i]==0xff;++i){}check("  and leaves none of their data",i==sizeof web_store);
     for(i=0;i<sizeof host_files && host_files[i]==0xff;++i){}check("  nor presets and IRs",i==sizeof host_files);
     check("  erases only used sectors, and the footswitch light hears from it",ok>=7u && fp_erases==ok && fp_silent_most<=2u);

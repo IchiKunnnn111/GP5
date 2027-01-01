@@ -294,6 +294,8 @@
 .ctlwp { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 12px; border: 1px solid #ffffff1a; border-radius: 10px; background: #00000028; font-size: 11px; color: var(--muted); }
 .ctlwp-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
 .ctlwp-canvas { width: 160px; height: 80px; border: 1px solid #ffffff38; border-radius: 6px; background: #060c18; image-rendering: pixelated; }
+.ctlwp-canvas[data-role="wpcanvas"] { cursor: grab; touch-action: none; }
+.ctlwp-canvas[data-role="wpcanvas"]:active { cursor: grabbing; }
 .ctlwp-controls { display: flex; flex-direction: column; gap: 6px; }
 .ctlwp-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ctlwp-pick { cursor: pointer; margin: 0; }

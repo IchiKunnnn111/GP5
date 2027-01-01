@@ -1232,7 +1232,7 @@ void fw_init(void)
 #ifdef FROST_LINE_TEST
     frost_line_control_init(&line_control);
 #endif
-    globals_load();preset_led_load();extras_load();wallpaper_invalidate();globals_apply_direct_monitor();globals_apply_bluetooth();setlist_init();global_client_init(&global_client,gp5_ms());globals_apply_backlight();
+    globals_load();preset_led_load();extras_load();wallpaper_invalidate();bootscreen_invalidate();globals_apply_direct_monitor();globals_apply_bluetooth();setlist_init();global_client_init(&global_client,gp5_ms());globals_apply_backlight();
     settings_menu=settings_pos=0;settings_row=settings_dirty=settings_confirm=para_down=para_long=last_preset_dirty=boot_load_done=0;current_preset=globals.last_preset;
     ab_preset=globals.ab_preset;ctl_mask=recall_ctl_mask=ctl_pending=0;{unsigned i;for(i=0;i<FROST_SLOT_COUNT;++i)ctl_types[i]=FROST_EMPTY;}
 #if FROST_SLOT_COUNT>6u
@@ -1713,7 +1713,7 @@ static unsigned custom_ui_host(const uint8_t *request,unsigned bytes,uint8_t *re
     }
     if(sub==6u && bytes==3u){
         wallpaper_invalidate();++files_epoch;++generation;
-        reply[2]=1u;reply[3]=(uint8_t)(wallpaper_valid()!=0);return 4u;
+        reply[2]=1u;reply[3]=(uint8_t)(wallpaper_verify()!=0);return 4u;
     }
     if(sub==7u && bytes==3u){
         unsigned i;
@@ -1757,6 +1757,10 @@ static unsigned custom_ui_host(const uint8_t *request,unsigned bytes,uint8_t *re
     if(sub==11u && bytes==4u){
         if(request[3]==0u){extras_timer_start_ms=gp5_ms();++generation;reply[2]=1u;}
         return 3u;
+    }
+    if(sub==12u && bytes==3u){
+        bootscreen_invalidate();++files_epoch;++generation;
+        reply[2]=1u;reply[3]=(uint8_t)(bootscreen_verify()!=0);return 4u;
     }
     return 3u;
 }
@@ -2120,7 +2124,7 @@ static void settings_press(void)
     else {                                     /* SETTINGS_CONFIRM: choice 0 = CANCEL */
         if(!settings_confirm){view=SETTINGS;return;}
         if(settings_row==SET_FACTORY && !factory_stage){factory_stage=1;settings_confirm=0;return;}   /* asks twice */
-        if(settings_row==SET_FACTORY){globals_factory_erase();preset_led_clear_all();extras_clear_all();wallpaper_invalidate();current_preset=255;
+        if(settings_row==SET_FACTORY){globals_factory_erase();preset_led_clear_all();extras_clear_all();wallpaper_invalidate();bootscreen_invalidate();current_preset=255;
             save_held=save_writing=255;
 #ifdef FROST_FACTORY_PRESETS
             factory_store_init();boot_load_done=0;
@@ -2453,7 +2457,7 @@ int fw_draw(unsigned knob,int force)
 #ifdef FROST_BOOT_SPLASH
     if(!boot_complete){
         if(boot_band<80){
-            if(!boot_band){
+            if(!boot_band && !bootscreen_draw(framebuffer)){
                 const char *msg=extras.boot_msg[0]?extras.boot_msg:(extras.daily_mood?extras_moods[extras_mood_idx]:"XIN CHAO THAI THANH");
                 char l1[FROST_EXT_MSG+1u],l2[FROST_EXT_MSG+1u];
                 int m=(int)length(msg),k,cut=-1,best=99,s1,s2,sc;

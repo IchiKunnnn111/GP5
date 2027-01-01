@@ -10,8 +10,8 @@
  * previous file in place. The bank with the higher sequence counts. tools/native_nam_files.py is the writer. */
 #define FROST_STORE_BASE 0x060000u
 #ifdef FROST_CAPTURES_ONLY
-#define FROST_STORE_CABS 0x138000u            /* the captures' end (0x138000..0x13F000 = wallpaper) */
-#define FROST_CAPTURE_PLACES 54
+#define FROST_STORE_CABS 0x130000u            /* captures end (0x130000..0x137000=bootscreen, 0x138000..0x13F000=wallpaper) */
+#define FROST_CAPTURE_PLACES 52
 #define FROST_CAB_PLACES 0
 #else
 #define FROST_STORE_CABS 0x0D8000u

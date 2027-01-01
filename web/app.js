@@ -41,7 +41,7 @@ import { firmwareVersion } from './telemetry.js?v=1.21.24';
 import { validatePresetChain } from './dsp_cost.js?v=1.21.24';
 import { initPwa } from './pwa.js?v=1.21.24';
 import { GlobalEqView } from './global_eq.js?v=1.21.24';
-import { uploadWallpaper as wpUpload, clearWallpaper as wpClear } from './wallpaper.js?v=1.21.24';
+import { uploadWallpaper as wpUpload, clearWallpaper as wpClear, uploadBootScreen as bsUpload, clearBootScreen as bsClear } from './wallpaper.js?v=1.21.24';
 
 export const VERSION = '1.21.24';
 const $ = id => document.getElementById(id);
@@ -367,6 +367,19 @@ controller = new ControllerView($('controller'), {
       if (!state.files) throw new Error('Connect over USB to clear wallpaper');
       let ok = false;
       await exclusive('Clearing wallpaper', async () => { ok = await wpClear(state.files); }, async () => {});
+      return ok;
+    },
+    uploadBootScreen: async (bin, progress) => {
+      if (!state.files) throw new Error('Connect over USB to upload boot screen');
+      let ok = false;
+      const ran = await exclusive('Uploading boot screen', async () => { ok = await bsUpload(state.files, bin, progress); }, async () => {});
+      if (!ran) throw new Error('Pedal is busy');
+      return ok;
+    },
+    clearBootScreen: async () => {
+      if (!state.files) throw new Error('Connect over USB to clear boot screen');
+      let ok = false;
+      await exclusive('Clearing boot screen', async () => { ok = await bsClear(state.files); }, async () => {});
       return ok;
     },
     getExtras: async () => {

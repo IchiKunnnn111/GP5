@@ -35,7 +35,7 @@ export function parseHeader(kind, slot, head) {
 }
 
 /** Frost itself keeps only captures here, in all of the place: its cabs are the IR files (store.js irs). */
-export const CAPTURES = 54;
+export const CAPTURES = 52;
 
 export class NativePedal {
   /** files: a PedalFiles (../pedal.js), whose commands are asked again after a lost reply. */
@@ -141,6 +141,6 @@ export class NativePedal {
 }
 
 export class CaptureFiles extends NativePedal {
-  constructor(files, wait) { super(files, wait); this.end = 0x138000; }
+  constructor(files, wait) { super(files, wait); this.end = 0x130000; }
   slots() { return CAPTURES; }
 }

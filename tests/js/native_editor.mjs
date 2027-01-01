@@ -110,12 +110,12 @@ assert.deepEqual(choices.map(c => c[1]), ['No cab', '00 · Built-in cab']);
 // ---- captures and cabinets over USB ----
 const data = (n, size) => Uint8Array.from({ length: size }, (_, i) => (i * n + (i >> 8)) & 255);
 assert.deepEqual(await store.nativeFiles(), { nam: {} });
-await store.nativePut('nam', 54, 'Last amp', data(3, 4448)); await store.nativePut('nam', 1, 'First amp', data(7, 4448));
-assert.deepEqual((await store.amps()).models, { 1: { label: 'First amp', crc: crc32(data(7, 4448)) }, 54: { label: 'Last amp', crc: crc32(data(3, 4448)) } });
+await store.nativePut('nam', 52, 'Last amp', data(3, 4448)); await store.nativePut('nam', 1, 'First amp', data(7, 4448));
+assert.deepEqual((await store.amps()).models, { 1: { label: 'First amp', crc: crc32(data(7, 4448)) }, 52: { label: 'Last amp', crc: crc32(data(3, 4448)) } });
 assert.deepEqual(await new Store(files, who.storage).nativeFiles(), await store.nativeFiles(), 'read again from the pedal');
 await store.nativePut('nam', 1, 'Renamed', (await store.library.get('nam', 1)).data); assert.equal((await store.nativeFiles(true)).nam[1].label, 'Renamed');
-await store.nativeRemove('nam', 1); assert.deepEqual(Object.keys((await store.nativeFiles(true)).nam), ['54']);
-await assert.rejects(store.nativePut('nam', 55, 'x', data(1, 4448)), /1 to 54/); await assert.rejects(store.ampPut(1, new Uint8Array(400)), /original \.nam/);
+await store.nativeRemove('nam', 1); assert.deepEqual(Object.keys((await store.nativeFiles(true)).nam), ['52']);
+await assert.rejects(store.nativePut('nam', 53, 'x', data(1, 4448)), /1 to 52/); await assert.rejects(store.ampPut(1, new Uint8Array(400)), /original \.nam/);
 const cabinet = name => {   // the one list of cabinets: CAB 1 to 42, as regular Frost
   const b = new Uint8Array(44 + 1024), d = new DataView(b.buffer), put = (at, t) => b.set(new TextEncoder().encode(t), at);
   put(0, 'RIFF'); d.setUint32(4, 36 + 1024, true); put(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 44100, true); d.setUint32(28, 88200, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); put(36, 'data'); d.setUint32(40, 1024, true);
@@ -125,7 +125,7 @@ await store.irPut(41, cabinet('LAST CAB')); assert.equal((await store.irs())[41]
 if (host) { await pedal.ask([0x7e, 0x0e, 0x46, 0x53, 0x50, 0x53]); await live.setCab(ir, 42); await idle(); const c = await live.cab(ir); assert.deepEqual([c.number, c.exists, c.name], [42, true, 'LAST CAB']); }
 { // "Use in this block" after loading
   const sent = [], v = { attached: true, live: { slot: async () => ({ type: 33 }), setCab: async (...a) => sent.push(a), setParam: async (...a) => sent.push(a) }, act: async f => f() }, target = { session: v.live, slot: 4 };
-  await useLibraryFile(v, target, 'amps', 54); assert.deepEqual(sent, [[4, 0, 54]]);
+  await useLibraryFile(v, target, 'amps', 52); assert.deepEqual(sent, [[4, 0, 52]]);
   await assert.rejects(useLibraryFile(v, target, 'cabs', 1), /changed/);
   v.live.slot = async () => ({ type: 3 }); sent.length = 0; await useLibraryFile(v, target, 'cabs', 7); assert.deepEqual(sent, [[4, 7]]);
   await assert.rejects(useLibraryFile(v, target, 'amps', 1), /changed/);
@@ -133,28 +133,28 @@ if (host) { await pedal.ask([0x7e, 0x0e, 0x46, 0x53, 0x50, 0x53]); await live.se
 { // only a chosen slot replaces a file
   const queue = [{ kind: 'nam', state: 'ready' }, { kind: 'nam', state: 'ready', chosen: true, slot: 2 }, { kind: '', state: 'failed' }];
   assignSlots(queue, { 1: {} }); assert.deepEqual(queue.map(q => q.slot), [3, 2, undefined]);
-  assignSlots(queue, Object.fromEntries(Array.from({ length: 54 }, (_, i) => [i + 1, {}]))); assert.deepEqual(queue.map(q => q.slot), [0, 2, undefined]);
+  assignSlots(queue, Object.fromEntries(Array.from({ length: 52 }, (_, i) => [i + 1, {}]))); assert.deepEqual(queue.map(q => q.slot), [0, 2, undefined]);
 }
 
 // ---- presets ----
 const make = (cab, model, native = true) => buildPresetRecord('NATIVE', { native, types: [33, 17, ...Array(7).fill(255)], enabled: [1, 1, 0, 0, 0, 0, 0, 0, 0], values: [native ? [model, 0, 80] : [model, 0, 80, 0, 0, 0, 1], [30, 20, 300, 0, 0, 0], [], [], [], [], [], [], []], order: [0, 1, 2, 3, 4, 5, 6, 7, 8], cabs: [cab, 0, 0, 0, 0, 0, 0, 0, 0] });
-const v4 = make(1, 54), v3 = make(0, 12, false);
+const v4 = make(1, 52), v3 = make(0, 12, false);
 assert.ok(isNativePreset(v4) && !isNativePreset(v3));
-assert.deepEqual(presetAssets(v4), { models: [], cabs: [], captures: [54] }); assert.deepEqual(presetAssets(v3).models, [12]);
+assert.deepEqual(presetAssets(v4), { models: [], cabs: [], captures: [52] }); assert.deepEqual(presetAssets(v3).models, [12]);
 { // with an IR block: its cab is the second reference; 43 to 62 were cabs of the test builds, the built-in one plays for them
-  const pair = cab => buildPresetRecord('PAIR', { native: true, types: [3, 33, ...Array(7).fill(255)], enabled: [1, 1, 0, 0, 0, 0, 0, 0, 0], values: [[80, 0, 20000], [54, 0, 80], [], [], [], [], [], [], []], order: [1, 0, 2, 3, 4, 5, 6, 7, 8], cabs: [cab, 0, 0, 0, 0, 0, 0, 0, 0] });
-  for (const [cab, cabs] of [[0, []], [42, [42]], [43, []], [62, []]]) { const r = pair(cab), a = presetAssets(r); assert.deepEqual([a.cabs, a.captures, readPresetRecord(r).cabs.slice(0, 2)], [cabs, [54], [cabs.length ? cab : 0, 0]]); }
+  const pair = cab => buildPresetRecord('PAIR', { native: true, types: [3, 33, ...Array(7).fill(255)], enabled: [1, 1, 0, 0, 0, 0, 0, 0, 0], values: [[80, 0, 20000], [52, 0, 80], [], [], [], [], [], [], []], order: [1, 0, 2, 3, 4, 5, 6, 7, 8], cabs: [cab, 0, 0, 0, 0, 0, 0, 0, 0] });
+  for (const [cab, cabs] of [[0, []], [42, [42]], [43, []], [62, []]]) { const r = pair(cab), a = presetAssets(r); assert.deepEqual([a.cabs, a.captures, readPresetRecord(r).cabs.slice(0, 2)], [cabs, [52], [cabs.length ? cab : 0, 0]]); }
   assert.equal(readPresetRecord(remapPreset(pair(20), {}, { 20: 1 })).cabs[0], 1);
   if (host) { await store.presetPut(24, pair(62)); await pedal.ask([0x7e, 0x0e, 0x46, 0x53, 0x50, 0x53]); await live.loadPreset(24); await idle(); assert.deepEqual([(await live.cab(0)).number, (await live.cab(0)).name, (await live.cab(1)).number], [0, 'BUILT IN', 0]);
     await live.setCab(0, 42); await idle(); await live.savePreset(25, 'PAIR'); assert.deepEqual(readPresetRecord(await store.presetGet(25)).cabs.slice(0, 2), [42, 0]); await store.presetDelete(24); await store.presetDelete(25); }
 }
 assert.deepEqual(presetAssets(make(1, 0)), { models: [], cabs: [], captures: [] });
-const moved = readPresetRecord(remapPreset(v4, {}, {}, { 54: 4 })); assert.deepEqual([moved.native, moved.values[0][0], moved.cabs[0]], [true, 4, 1]);
+const moved = readPresetRecord(remapPreset(v4, {}, {}, { 52: 4 })); assert.deepEqual([moved.native, moved.values[0][0], moved.cabs[0]], [true, 4, 1]);
 await store.presetPut(20, v4); await store.presetPut(21, v3);
 assert.deepEqual([...await store.presetGet(20)], [...v4]); assert.deepEqual([...await store.presetGet(21)], [...v3], 'the pedal converts it, not the page');
 const file = parsePresetFile(JSON.stringify(await store.presetFile(20)));
-assert.deepEqual([file.native, file.captures.map(a => [a.number, a.name])], [true, [[54, 'Last amp']]]);
-await store.presetImport(22, file, {}, {}, undefined, { 54: { to: 5, write: true } });
+assert.deepEqual([file.native, file.captures.map(a => [a.number, a.name])], [true, [[52, 'Last amp']]]);
+await store.presetImport(22, file, {}, {}, undefined, { 52: { to: 5, write: true } });
 assert.deepEqual(presetAssets(await store.presetGet(22)).captures, [5]); assert.equal((await store.nativeFiles()).nam[5].label, 'Last amp');
 if (host) {   // the firmware loads what the page wrote, and the page reads what the firmware saves
   await pedal.ask([0x7e, 0x0e, 0x46, 0x53, 0x50, 0x53]); await live.loadPreset(22); await idle();
@@ -165,12 +165,12 @@ if (host) {   // the firmware loads what the page wrote, and the page reads what
 }
 
 // ---- backups, and what regular Frost does with these presets ----
-const backup = await store.backup(); await store.nativeRemove('nam', 54); await store.nativePut('nam', 3, 'Not in the backup', data(9, 4448)); await store.irRemove(41);
+const backup = await store.backup(); await store.nativeRemove('nam', 52); await store.nativePut('nam', 3, 'Not in the backup', data(9, 4448)); await store.irRemove(41);
 await store.presetDelete(20); await store.restore(backup);
-assert.deepEqual([Object.keys((await store.nativeFiles(true)).nam), Object.keys(await store.irs())], [['5', '54'], ['41']]);
+assert.deepEqual([Object.keys((await store.nativeFiles(true)).nam), Object.keys(await store.irs())], [['5', '52'], ['41']]);
 { // a backup of a test build: its captures and presets, not the cabs it kept beside them
   const old = JSON.parse(backup); old.storage = 5; old.files.push({ ...old.files.find(f => f.kind === 'native-nam'), kind: 'native-cab', g: 1 });
-  await store.nativeRemove('nam', 5); await store.restore(JSON.stringify(old)); assert.deepEqual(Object.keys((await store.nativeFiles(true)).nam), ['5', '54']); }
+  await store.nativeRemove('nam', 5); await store.restore(JSON.stringify(old)); assert.deepEqual(Object.keys((await store.nativeFiles(true)).nam), ['5', '52']); }
 assert.deepEqual([...await store.presetGet(20)], [...v4]);
 const regular = new Store(files, 4);
 await assert.rejects(regular.presetPut(24, v4), /48 kHz firmware/); await assert.rejects(regular.presetImport(24, file), /48 kHz firmware/);

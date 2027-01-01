@@ -15,7 +15,10 @@
 #define FROST_FILES_SECTORS 33u
 #define FROST_FILES_END (FROST_FILES_BASE+FROST_FILES_SECTORS*FROST_FILES_SECTOR)
 #define FROST_CAPTURES_BASE 0x060000u           /* the stored NAM files (nam_storage.h) */
-#define FROST_CAPTURES_END 0x138000u            /* 54 captures; 0x138000..0x13F000 = wallpaper */
+#define FROST_CAPTURES_END 0x130000u            /* 52 captures; 0x130000..0x137000 = bootscreen; 0x138000..0x13F000 = wallpaper */
+#define FROST_BOOTSCREEN_BASE 0x130000u         /* 7 sectors (28 KB): 160x80 RGB565 custom boot screen */
+#define FROST_BOOTSCREEN_SECTORS 7u
+#define FROST_BOOTSCREEN_END 0x137000u
 #define FROST_WALLPAPER_BASE 0x138000u          /* 7 sectors (28 KB): 160x80 RGB565 wallpaper */
 #define FROST_WALLPAPER_SECTORS 7u
 #define FROST_WALLPAPER_END 0x13f000u
@@ -88,6 +91,7 @@ static uint32_t files_host_write_ms;static unsigned files_host_written;
 /* Also the stored captures (nam_storage.h) and custom wallpaper (wallpaper.h). */
 #define FROST_HOST_FLASH(a,n) (((a)>=FROST_FILES_BASE && (a)<FROST_FILES_END && (n)<=FROST_FILES_END-(a)) || \
                                ((a)>=FROST_CAPTURES_BASE && (a)<FROST_CAPTURES_END && (n)<=FROST_CAPTURES_END-(a)) || \
+                               ((a)>=FROST_BOOTSCREEN_BASE && (a)<FROST_BOOTSCREEN_END && (n)<=FROST_BOOTSCREEN_END-(a)) || \
                                ((a)>=FROST_WALLPAPER_BASE && (a)<FROST_WALLPAPER_END && (n)<=FROST_WALLPAPER_END-(a)))
 void frost_store_scan(void);
 #ifdef FROST_BT_OWN
